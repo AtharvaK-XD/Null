@@ -12,8 +12,9 @@ import { Ledger } from './screens/Ledger';
 import { Health } from './screens/Health';
 import { Launch } from './screens/Launch';
 import { Runs } from './screens/Runs';
+import { Devices } from './screens/Devices';
 
-export type Screen = 'vault' | 'runs' | 'agents' | 'missions' | 'ledger' | 'health';
+export type Screen = 'vault' | 'runs' | 'agents' | 'missions' | 'ledger' | 'devices' | 'health';
 
 const NAV: { id: Screen; label: string; key: string }[] = [
   { id: 'vault', label: 'Vault', key: '1' },
@@ -21,7 +22,8 @@ const NAV: { id: Screen; label: string; key: string }[] = [
   { id: 'agents', label: 'Forge', key: '3' },
   { id: 'missions', label: 'Missions', key: '4' },
   { id: 'ledger', label: 'Ledger', key: '5' },
-  { id: 'health', label: 'Health', key: '6' },
+  { id: 'devices', label: 'Devices', key: '6' },
+  { id: 'health', label: 'Health', key: '7' },
 ];
 
 const audio = new VaultAudio();
@@ -142,6 +144,7 @@ export function App() {
           {screen === 'agents' && <Agents />}
           {screen === 'missions' && <Missions onSelectRun={selectRun} />}
           {screen === 'ledger' && <Ledger />}
+          {screen === 'devices' && <Devices />}
           {screen === 'health' && (
             <Health
               tier={tier}
@@ -163,7 +166,7 @@ export function App() {
         </div>
       )}
 
-      <Approvals />
+      <Approvals beside={screen !== 'vault'} />
       {launchOpen && <Launch onClose={() => setLaunchOpen(false)} onStarted={(id) => selectRun(id)} />}
     </div>
   );

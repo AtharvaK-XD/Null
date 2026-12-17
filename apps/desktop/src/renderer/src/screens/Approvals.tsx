@@ -4,8 +4,8 @@ import { pendingApprovals } from '@null/state';
 import { bridge } from '../bridge';
 import { Button, cx, useNullShallow } from '../ui';
 
-/** Bottom-centre approval tray: first responder (desktop or phone) wins. */
-export function Approvals() {
+/** Bottom approval tray (moves beside an open side panel so it never covers it): first responder (desktop or phone) wins. */
+export function Approvals({ beside = false }: { beside?: boolean }) {
   const list = useNullShallow((s) => pendingApprovals(s));
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -22,7 +22,7 @@ export function Approvals() {
     void bridge.command('approval.resolve', { approvalId: a.id, decision, remember });
 
   return (
-    <div role="alertdialog" aria-label="Approval required" className="glass absolute bottom-5 left-1/2 w-[640px] -translate-x-1/2 rounded-xl border-sodium/30 p-4">
+    <div role="alertdialog" aria-label="Approval required" className={cx('glass absolute bottom-5 rounded-xl border-sodium/30 p-4', beside ? 'left-[608px] w-[min(640px,calc(100%-624px))]' : 'left-1/2 w-[640px] -translate-x-1/2')}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 animate-pulse rounded-full bg-sodium" />

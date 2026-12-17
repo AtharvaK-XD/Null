@@ -3,7 +3,7 @@ import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-const internal = ['@null/core', '@null/protocol', '@null/state', '@null/scene'];
+const internal = ['@null/core', '@null/protocol', '@null/state', '@null/scene', '@null/crypto', '@null/relay'];
 
 export default defineConfig({
   main: {

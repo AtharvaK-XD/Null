@@ -45,7 +45,7 @@ export interface RelayBackend {
   removeMember?(room: string, uid: string): Promise<void>;
 }
 
-export type BackendFactory = (cfg: RelayConfig) => Promise<RelayBackend>;
+export type BackendFactory = (cfg: RelayConfig, dataDir: string) => Promise<RelayBackend>;
 
 interface DeviceRow {
   id: string;
@@ -164,7 +164,7 @@ export class RelayBridge {
     }
     this.deps.bus.emit('relay.status', { state: 'connecting', detail: this.cfg.url });
     try {
-      this.backend = await (this.deps.backendFactory ?? defaultBackend)(this.cfg);
+      this.backend = await (this.deps.backendFactory ?? defaultBackend)(this.cfg, this.deps.dataDir);
       await this.backend.init?.(this.room);
     } catch (e) {
       this.deps.bus.emit('relay.status', { state: 'offline', detail: e instanceof Error ? e.message : String(e) });
@@ -393,6 +393,30 @@ export class RelayBridge {
   }
 }
 
+/**
+ * The core's anonymous Supabase session must survive restarts: vault ownership is
+ * tied to its auth uid. Kept in a 0600 file next to identity.json.
+ */
+function fileStorage(file: string) {
+  const read = (): Record<string, string> => {
+    try {
+      return JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>;
+    } catch {
+      return {};
+    }
+  };
+  const write = (o: Record<string, string>) => writeFileSync(file, JSON.stringify(o), { mode: 0o600 });
+  return {
+    getItem: (k: string) => read()[k] ?? null,
+    setItem: (k: string, v: string) => write({ ...read(), [k]: v }),
+    removeItem: (k: string) => {
+      const o = read();
+      delete o[k];
+      write(o);
+    },
+  };
+}
+
 function atobSafe(s: string): string {
   try {
     const part = s.split('.')[1] ?? '';
@@ -403,10 +427,10 @@ function atobSafe(s: string): string {
 }
 
 /** Default transports: the self-hosted Null relay, or Supabase Realtime (lazy-loaded). */
-async function defaultBackend(cfg: RelayConfig): Promise<RelayBackend> {
+async function defaultBackend(cfg: RelayConfig, dataDir: string): Promise<RelayBackend> {
   if (cfg.kind === 'null-relay') return { connector: nullRelayConnector(cfg.url) };
   const { supabaseConnector } = await import('@null/relay/supabase');
-  const sb = supabaseConnector({ url: cfg.url, anonKey: cfg.anonKey ?? '' });
+  const sb = supabaseConnector({ url: cfg.url, anonKey: cfg.anonKey ?? '', storage: fileStorage(join(dataDir, 'supabase-session.json')) });
   return {
     connector: sb.connector,
     init: async (room) => {
