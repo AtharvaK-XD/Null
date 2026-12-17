@@ -18,6 +18,12 @@ A local control room for AI coding agents. Null runs the official CLIs you are a
 - **Relay** (`packages/relay`, `packages/crypto`): end-to-end encrypted. Self-host the tiny `null-relay` server or use Supabase Realtime with the migration in `supabase/`.
 - **Simulator**: eight scenarios (sub-agent storms, rate limits, approval floods, missions...) so you can see everything without spending tokens. Simulated tokens are labelled and kept out of the real ledger.
 
+## Download
+
+Prebuilt builds are on the [Releases page](https://github.com/AtharvaK-XD/null/releases): `Null-<version>-android.apk` for the phone (sideload; signed with a debug key), and unsigned desktop installers (`.exe`, `.dmg`, `.AppImage`, `.deb`). Pushing a `v*` tag builds and publishes a new release (`.github/workflows/release.yml`).
+
+To pair the phone on your home Wi-Fi without TLS: run the relay on your PC (below), set the relay address in Devices to `ws://<your PC's LAN IP>:7800`, and allow port 7800 through the PC firewall. The APK allows plain `ws://` for this. Everything sent through the relay is still end-to-end encrypted, but use `wss://` for anything outside your own network.
+
 ## Run it
 
 Requires Node 22+ and pnpm 10.
