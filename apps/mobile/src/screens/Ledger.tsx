@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { PROVIDER_META, fmtTokens, fmtUsd, type ProviderId } from '@null/protocol';
 import { totalTokens } from '@null/state';
-import { Bar, Card, Header, Label, Mono, Stat } from '../components/ui';
+import { Bar, Card, Header, Label, Mono, StatStrip, Text } from '../components/ui';
 import { useNull, useNullShallow } from '../lib/hooks';
 import { T } from '../theme';
 
@@ -31,50 +31,53 @@ export function Ledger() {
     <View style={{ flex: 1 }}>
       <Header title="Ledger" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 14 }}>
-        <Card style={{ flexDirection: 'row' }}>
-          <Stat label="All tokens" value={fmtTokens(ledger.totalTokens)} />
-          <Stat label="Real" value={fmtTokens(real)} />
-          <Stat label="API cost" value={fmtUsd(cost)} />
-        </Card>
-        <Mono style={{ color: T.ink3 }}>Subscription CLIs (Claude Code, Gemini CLI) count tokens against your plan; only API providers cost money here. Simulator tokens are excluded from “real”.</Mono>
+        <StatStrip
+          items={[
+            { label: 'All tokens', value: fmtTokens(ledger.totalTokens) },
+            { label: 'Real', value: fmtTokens(real) },
+            { label: 'API cost', value: cost > 0 && cost < 0.01 ? '<$0.01' : `$${cost.toFixed(2)}` },
+          ]}
+        />
+        <Mono style={{ color: T.ink3, fontSize: 12 }}>Claude Code and Gemini CLI count against your plan, so only API providers cost money here. Real excludes the simulator.</Mono>
 
-        <Label>By provider</Label>
+        <Label style={{ fontWeight: '700', marginTop: 4 }}>By provider</Label>
         {(Object.entries(ledger.byProvider) as [ProviderId, NonNullable<(typeof ledger.byProvider)[ProviderId]>][]).map(([p, u]) => (
           <View key={p} style={{ gap: 4 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ color: PROVIDER_META[p].accent }}>{PROVIDER_META[p].label}</Text>
-              <Mono>
-                {fmtTokens(totalTokens(u))} · {fmtUsd(u.costUsd)}
-              </Mono>
+              <Text style={{ color: PROVIDER_META[p].accent, fontWeight: '700' }}>{PROVIDER_META[p].label}</Text>
+              <Text style={{ color: T.ink2, fontSize: 12.5, fontVariant: ['tabular-nums'] }}>
+                {fmtTokens(totalTokens(u))}
+                {u.costUsd > 0 ? `, ${fmtUsd(u.costUsd)}` : ''}
+              </Text>
             </View>
             <Bar value={totalTokens(u) / Math.max(1, ledger.totalTokens)} color={PROVIDER_META[p].accent} />
           </View>
         ))}
 
-        <Label>By model</Label>
+        <Label style={{ fontWeight: '700', marginTop: 4 }}>By model</Label>
         {byModel.map(([model, v]) => (
           <View key={model} style={{ gap: 4 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ color: T.ink, fontFamily: T.mono, fontSize: 12.5 }}>{model}</Text>
-              <Mono>
-                {v.runs} runs · {fmtTokens(v.tokens)}
-              </Mono>
+              <Text style={{ color: T.ink, fontSize: 13 }}>{model}</Text>
+              <Text style={{ color: T.ink2, fontSize: 12.5, fontVariant: ['tabular-nums'] }}>
+                {fmtTokens(v.tokens)} <Text style={{ color: T.ink3, fontSize: 11.5 }}>in {v.runs} {v.runs === 1 ? 'run' : 'runs'}</Text>
+              </Text>
             </View>
             <Bar value={v.tokens / max} color={PROVIDER_META[v.provider].accent} />
           </View>
         ))}
 
-        {Object.values(quota).length > 0 && <Label>Plan windows</Label>}
+        {Object.values(quota).length > 0 && <Label style={{ fontWeight: '700', marginTop: 4 }}>Plan windows</Label>}
         {Object.values(quota).map((q) =>
           q ? (
             <Card key={q.provider} style={{ gap: 6 }}>
-              <Text style={{ color: PROVIDER_META[q.provider].accent }}>{PROVIDER_META[q.provider].label}</Text>
+              <Text style={{ color: PROVIDER_META[q.provider].accent, fontWeight: '700' }}>{PROVIDER_META[q.provider].label}</Text>
               <Mono>
                 {fmtTokens(q.tokensUsed)}
-                {q.limit ? ` / ${fmtTokens(q.limit)}` : ''} this window{q.estimated ? ' (estimated)' : ''} · resets {new Date(q.windowEnd).toLocaleTimeString()}
+                {q.limit ? ` of ${fmtTokens(q.limit)}` : ''} this window{q.estimated ? ' (estimated)' : ''}. Resets at {new Date(q.windowEnd).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </Mono>
               {q.limit ? <Bar value={q.tokensUsed / q.limit} color={q.tokensUsed / q.limit > 0.85 ? T.bad : T.xenon} /> : null}
-              {q.rateLimitedUntil && <Mono style={{ color: T.bad }}>rate limited until {new Date(q.rateLimitedUntil).toLocaleTimeString()}</Mono>}
+              {q.rateLimitedUntil && <Mono style={{ color: T.bad }}>Rate limited until {new Date(q.rateLimitedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Mono>}
             </Card>
           ) : null,
         )}

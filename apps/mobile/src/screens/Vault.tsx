@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { COLORS, fmtTokens, resolveStateColor } from '@null/protocol';
 import { liveRuns, pendingApprovals, systemThroughput, type NullState } from '@null/state';
 import VaultDom from '../dom/VaultDom';
-import { Card, Dot, Fade, Label, Mono, Segmented, StatStrip, StateBadge, tick } from '../components/ui';
+import { Card, Dot, Fade, Label, Lamp, Mono, Segmented, StatStrip, StateBadge, tick, Text } from '../components/ui';
 import { useNull, useNullShallow } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { T } from '../theme';
 
-const SHOTS = ['overview', 'core', 'board', 'meters'] as const;
+const SHOTS = ['wide', 'core', 'board', 'meters'] as const;
 
 /** Throttled copy of the state without transcripts, for the 3D view. */
 function useSceneState(hz: number): NullState | null {
@@ -45,7 +45,7 @@ function useSceneState(hz: number): NullState | null {
 
 export function Vault({ onOpenRun, onOpenApprovals }: { onOpenRun: (id: string) => void; onOpenApprovals: () => void }) {
   const scene = useSceneState(Platform.OS === 'web' ? 4 : 1.5);
-  const [shot, setShot] = useState<(typeof SHOTS)[number]>('overview');
+  const [shot, setShot] = useState<(typeof SHOTS)[number]>('wide');
   const live = useNullShallow((s) => liveRuns(s));
   const approvals = useNull((s) => pendingApprovals(s).length);
   const tps = useNull((s) => systemThroughput(s).total);
@@ -56,19 +56,19 @@ export function Vault({ onOpenRun, onOpenApprovals }: { onOpenRun: (id: string) 
   return (
     <View style={{ flex: 1 }}>
       <View style={st.scene}>
-        {scene && <VaultDom state={scene} shot={shot} quality="medium" onSelectRun={async (id) => {
+        {scene && <VaultDom state={scene} shot={shot === 'wide' ? 'overview' : shot} quality="medium" onSelectRun={async (id) => {
           if (id) onOpenRun(id);
         }} dom={{ scrollEnabled: false, style: { flex: 1, backgroundColor: COLORS.void } }} />}
         <Fade height={70} />
         <Segmented value={shot} options={SHOTS} onChange={setShot} style={st.shots} />
-        {sim && <Text style={st.sim}>SIMULATED DATA</Text>}
+        {sim && <Lamp color={COLORS.sim} style={st.sim}>Simulated</Lamp>}
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
         <StatStrip
           items={[
             { label: 'Live', value: live.length },
-            { label: 'Tok/s', value: Math.round(tps) },
+            { label: 'Tokens/s', value: Math.round(tps) },
             { label: 'Tokens', value: fmtTokens(tokens) },
             { label: 'API cost', value: cost > 0 && cost < 0.01 ? '<$0.01' : `$${cost.toFixed(2)}` },
           ]}
@@ -85,19 +85,22 @@ export function Vault({ onOpenRun, onOpenApprovals }: { onOpenRun: (id: string) 
             <Text style={st.approvalsText}>
               {approvals} approval{approvals > 1 ? 's' : ''} waiting
             </Text>
-            <Text style={[st.approvalsText, { color: `${T.sodium}aa` }]}>Review ›</Text>
+            <Text style={[st.approvalsText, { flex: 0, color: `${T.sodium}aa`, fontWeight: 'normal' }]}>Review</Text>
           </Pressable>
         )}
-        <Label style={{ marginTop: 4 }}>Live agents</Label>
+        <Label style={{ marginTop: 4, fontWeight: '700' }}>Live agents</Label>
         {live.length === 0 && <Mono>No agents running. Start one from the Launch tab.</Mono>}
         <View style={{ gap: 8 }}>
           {live.slice(0, 8).map((r) => (
             <Card key={r.id} accent={resolveStateColor(r.state, r.provider)} onPress={() => onOpenRun(r.id)} style={st.liveRow}>
               <View style={{ flex: 1, gap: 3 }}>
-                <Text style={{ color: T.ink, fontSize: 14.5 }} numberOfLines={1}>
-                  {r.agentName} <Text style={{ color: T.ink3 }}>· {r.title}</Text>
+                <Text style={{ color: T.ink, fontSize: 14.5, fontWeight: '700' }} numberOfLines={1}>
+                  {r.agentName}
                 </Text>
-                <Mono numberOfLines={1}>{r.progress?.message ?? r.modelReported ?? r.modelRequested}</Mono>
+                <Text style={{ color: T.ink2, fontSize: 12.5 }} numberOfLines={1}>
+                  {r.title}
+                </Text>
+                <Mono numberOfLines={1} style={{ color: T.ink3, fontSize: 12 }}>{r.progress?.message ?? r.modelReported ?? r.modelRequested}</Mono>
               </View>
               <StateBadge state={r.state} provider={r.provider} />
             </Card>
@@ -111,7 +114,7 @@ export function Vault({ onOpenRun, onOpenApprovals }: { onOpenRun: (id: string) 
 const st = StyleSheet.create({
   scene: { height: 380, position: 'relative', overflow: 'hidden', backgroundColor: COLORS.void },
   shots: { position: 'absolute', bottom: 12, alignSelf: 'center' },
-  sim: { position: 'absolute', top: 10, right: 10, color: COLORS.sim, fontFamily: T.mono, fontSize: 9.5, letterSpacing: 1.4, borderWidth: 1, borderColor: `${COLORS.sim}66`, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  sim: { position: 'absolute', top: 10, right: 10 },
   approvals: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -125,6 +128,6 @@ const st = StyleSheet.create({
     borderRadius: 13,
     boxShadow: `0 0 24px -6px ${T.sodium}55, 0 10px 24px -12px rgba(0,0,0,0.9)`,
   },
-  approvalsText: { color: T.sodium, fontFamily: T.mono, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', flex: 1 },
+  approvalsText: { color: T.sodium, fontSize: 14, fontWeight: '700', flex: 1 },
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingLeft: 16 },
 });

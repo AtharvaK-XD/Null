@@ -1,7 +1,7 @@
 import { COLORS } from '@null/protocol';
 
 /**
- * The phone is a pocket instrument for the vault: smoked glass panels, engraved mono labels,
+ * The phone is a pocket instrument for the vault: anodised panels, printed sentence-case legends,
  * small LEDs for state. Every surface is lit from above, so tops catch light and bottoms fall into shadow.
  */
 export const T = {
@@ -16,7 +16,11 @@ export const T = {
   sodium: COLORS.sodium,
   ok: COLORS.green,
   bad: COLORS.red,
-  mono: 'Menlo, ui-monospace, SFMono-Regular, monospace',
+  /** Font families, loaded in App from bundled B612 (the Airbus cockpit typeface). */
+  sans: 'B612_400Regular',
+  bold: 'B612_700Bold',
+  mono: 'B612Mono_400Regular',
+  monoBold: 'B612Mono_700Bold',
   /** Glass: light catches the top edge, the bottom edge sinks. */
   edgeTop: 'rgba(255,248,236,0.13)',
   edgeSide: 'rgba(255,255,255,0.06)',

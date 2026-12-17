@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { fmtPct, fmtTokens, fmtUsd, isTerminal, resolveStateColor } from '@null/protocol';
 import { contextPct, totalTokens, type TimelineItem } from '@null/state';
-import { Bar, Button, Card, Field, Label, Mono, ProviderTag, StateBadge, Stat, Well, tick } from '../components/ui';
+import { Bar, Button, Card, Code, Field, Label, Mono, ProviderTag, Readout, StateBadge, Well, tick, Text } from '../components/ui';
 import { command, useNull, useNullShallow } from '../lib/hooks';
 import { T } from '../theme';
 
@@ -21,24 +21,24 @@ function Item({ it }: { it: TimelineItem }) {
       return <Text style={[st.assistant, { color: T.xenon }]}>› {it.text}</Text>;
     case 'tool.call':
       return (
-        <Mono style={{ color: T.ink }} numberOfLines={3}>
-          ⚙ {it.name} {JSON.stringify(it.input)}
-        </Mono>
+        <Code style={{ color: T.ink }} numberOfLines={3}>
+          {it.name} {JSON.stringify(it.input)}
+        </Code>
       );
     case 'tool.result':
       return (
-        <Mono style={{ color: it.isError ? T.bad : T.ink3 }} numberOfLines={4}>
-          {it.isError ? '✗' : '↳'} {it.preview}
-        </Mono>
+        <Code style={{ color: it.isError ? T.bad : T.ink3, paddingLeft: 10, borderLeftWidth: 1, borderLeftColor: it.isError ? `${T.bad}66` : T.line }} numberOfLines={4}>
+          {it.preview}
+        </Code>
       );
     case 'state':
-      return <Mono style={{ color: T.ink3 }}>— {it.state}{it.reason ? ` · ${it.reason}` : ''}</Mono>;
+      return <Mono style={{ color: T.ink3, fontSize: 11.5 }}>State: {it.state.replaceAll('_', ' ')}{it.reason ? `, ${it.reason}` : ''}</Mono>;
     case 'progress':
-      return <Mono>◷ {it.message}</Mono>;
+      return <Mono style={{ fontSize: 11.5 }}>{it.message}</Mono>;
     case 'approval':
-      return <Mono style={{ color: T.sodium }}>⚑ approval {it.tool} {it.decision ?? 'pending'}</Mono>;
+      return <Mono style={{ color: T.sodium, fontSize: 12 }}>Approval for {it.tool}: {it.decision ?? 'waiting'}</Mono>;
     case 'error':
-      return <Mono style={{ color: T.bad }}>! {it.error.code}: {it.error.message}</Mono>;
+      return <Mono style={{ color: T.bad }}>{it.error.code}: {it.error.message}</Mono>;
     default:
       return null;
   }
@@ -56,7 +56,7 @@ export function RunDetail({ runId, onClose, onOpen }: { runId: string; onClose: 
   if (!r) {
     return (
       <View style={{ flex: 1, padding: 20 }}>
-        <Button title="‹ Back" tone="ghost" onPress={onClose} style={{ alignSelf: 'flex-start' }} />
+        <Button title="Back" tone="ghost" onPress={onClose} style={{ alignSelf: 'flex-start' }} />
         <Text style={{ color: T.ink2, marginTop: 20 }}>This run is no longer available.</Text>
       </View>
     );
@@ -74,41 +74,45 @@ export function RunDetail({ runId, onClose, onOpen }: { runId: string; onClose: 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <View style={st.top}>
-        <Button title="‹ Back" tone="ghost" onPress={onClose} />
+        <Button title="Back" tone="ghost" onPress={onClose} />
         <StateBadge state={r.state} provider={r.provider} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <ProviderTag provider={r.provider} />
-            <Text style={{ color: T.ink, fontSize: 20, fontWeight: '300' }}>{r.agentName}</Text>
+            <Text style={{ color: T.ink, fontSize: 21, fontWeight: '700' }}>{r.agentName}</Text>
           </View>
-          <Text style={{ color: T.ink2, fontSize: 14 }}>{r.title}</Text>
-          <Mono>
-            {r.modelReported ?? r.modelRequested} · depth {r.depth} · {r.turns} turns · {r.toolCalls} tools{r.toolErrors ? ` (${r.toolErrors} err)` : ''}
+          <Text style={{ color: T.ink2, fontSize: 14, lineHeight: 20 }}>{r.title}</Text>
+          <Mono style={{ color: T.ink3, fontSize: 12 }}>
+            {r.modelReported ?? r.modelRequested}, {r.turns} turns, {r.toolCalls} tool calls{r.toolErrors ? `, ${r.toolErrors} failed` : ''}
+            {r.depth > 0 ? `, depth ${r.depth}` : ''}
           </Mono>
         </View>
 
         <Card accent={resolveStateColor(r.state, r.provider)} style={{ gap: 12, paddingLeft: 16 }}>
-          <View style={{ flexDirection: 'row' }}>
-            <Stat label="Tokens" value={fmtTokens(totalTokens(r.usage))} />
-            <Stat label="Cost" value={fmtUsd(r.costUsd)} />
-            <Stat label="Tok/s" value={Math.round(r.tps)} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Readout label="Tokens" value={fmtTokens(totalTokens(r.usage))} />
+            <Readout label="Cost" value={r.costBasis === 'none' ? '—' : fmtUsd(r.costUsd)} />
+            <Readout label="Tokens/s" value={Math.round(r.tps)} />
           </View>
-          <Mono>
-            in {fmtTokens(r.usage.inputTokens)} · out {fmtTokens(r.usage.outputTokens)} · cache {fmtTokens(r.usage.cacheReadTokens)}r/{fmtTokens(r.usage.cacheWriteTokens)}w · {r.costBasis}
+          <Mono style={{ fontSize: 12 }}>
+            In {fmtTokens(r.usage.inputTokens)}, out {fmtTokens(r.usage.outputTokens)}, cache {fmtTokens(r.usage.cacheReadTokens)} read and {fmtTokens(r.usage.cacheWriteTokens)} written
           </Mono>
-          <View style={{ gap: 4 }}>
-            <Label>Context {ctx === null ? '' : fmtPct(ctx)}</Label>
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Label>Context</Label>
+              <Text style={{ color: T.ink2, fontSize: 12, fontVariant: ['tabular-nums'] }}>{ctx === null ? 'Unknown' : fmtPct(ctx)}</Text>
+            </View>
             <Bar value={ctx ?? 0} color={ctx !== null && ctx > 0.85 ? T.bad : T.xenon} />
           </View>
-          {r.progress && <Mono>◷ {r.progress.message}</Mono>}
+          {r.progress && <Mono>{r.progress.message}</Mono>}
           {r.error && <Mono style={{ color: T.bad }}>{r.error.code}: {r.error.message}</Mono>}
         </Card>
 
         {children.length > 0 && (
           <View style={{ gap: 6 }}>
-            <Label>Sub-agents</Label>
+            <Label style={{ fontWeight: '700' }}>Sub-agents</Label>
             {children.map((c) => (
               <Pressable
                 key={c.id}
@@ -118,8 +122,8 @@ export function RunDetail({ runId, onClose, onOpen }: { runId: string; onClose: 
                 }}
                 style={({ pressed }) => [st.subRow, pressed && { opacity: 0.7 }]}
               >
-                <Text style={{ color: T.ink, flex: 1 }} numberOfLines={1}>
-                  {c.agentName} <Text style={{ color: T.ink3 }}>· {fmtTokens(totalTokens(c.usage))}</Text>
+                <Text style={{ color: T.ink, flex: 1, fontSize: 14 }} numberOfLines={1}>
+                  {c.agentName}  <Text style={{ color: T.ink3, fontSize: 12 }}>{fmtTokens(totalTokens(c.usage))} tokens</Text>
                 </Text>
                 <StateBadge state={c.state} provider={c.provider} />
               </Pressable>
@@ -128,23 +132,29 @@ export function RunDetail({ runId, onClose, onOpen }: { runId: string; onClose: 
         )}
 
         {r.init && (
-          <Well style={{ gap: 4 }}>
-            <Label>Prompt & tools</Label>
-            {r.init.promptParts.map((p, i) => (
-              <Mono key={i} numberOfLines={3}>
-                [{p.source}] {p.text}
-              </Mono>
-            ))}
-            <Mono numberOfLines={2}>tools: {r.init.tools.join(', ') || '—'}</Mono>
-          </Well>
+          <View style={{ gap: 6 }}>
+            <Label style={{ fontWeight: '700' }}>Prompt and tools</Label>
+            <Well style={{ gap: 8 }}>
+              {r.init.promptParts.map((p, i) => (
+                <View key={i} style={{ gap: 2 }}>
+                  <Text style={{ color: T.ink3, fontSize: 11 }}>{p.source}</Text>
+                  <Code numberOfLines={3}>{p.text}</Code>
+                </View>
+              ))}
+              <View style={{ gap: 2 }}>
+                <Text style={{ color: T.ink3, fontSize: 11 }}>Tools</Text>
+                <Code numberOfLines={2}>{r.init.tools.join(', ') || 'None'}</Code>
+              </View>
+            </Well>
+          </View>
         )}
 
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Label>Transcript</Label>
+            <Label style={{ fontWeight: '700' }}>Transcript</Label>
             {r.timeline.length > 60 && (
               <Pressable onPress={() => setShowAll((x) => !x)}>
-                <Text style={{ color: T.ink2, fontFamily: T.mono, fontSize: 10 }}>{showAll ? 'LATEST' : `ALL ${r.timeline.length}`}</Text>
+                <Text style={{ color: T.ink2, fontSize: 12 }}>{showAll ? 'Latest only' : `Show all ${r.timeline.length}`}</Text>
               </Pressable>
             )}
           </View>
@@ -162,7 +172,7 @@ export function RunDetail({ runId, onClose, onOpen }: { runId: string; onClose: 
 
       {live && (
         <View style={st.composer}>
-          <Field value={text} onChangeText={setText} placeholder="Message this agent…" style={{ flex: 1 }} />
+          <Field value={text} onChangeText={setText} placeholder="Tell this agent something" style={{ flex: 1 }} />
           <Button
             title="Send"
             tone="primary"

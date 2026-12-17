@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Platform, ScrollView, Text, View } from 'react-native';
-import { Button, Card, Header, Label, Mono } from '../components/ui';
+import { Alert, Platform, ScrollView, View } from 'react-native';
+import { Button, Card, Code, Header, Label, Mono, Text } from '../components/ui';
 import { useNull } from '../lib/hooks';
 import { secure } from '../lib/secure';
 import { deviceFingerprint, forget, useSession } from '../lib/session';
@@ -30,25 +30,37 @@ export function Settings() {
     <View style={{ flex: 1 }}>
       <Header title="Settings" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 14 }}>
-        <Card style={{ gap: 6 }}>
-          <Label>Desktop</Label>
-          <Text style={{ color: T.ink, fontSize: 16 }}>{vault?.core.name}</Text>
-          <Mono>
-            link {link}
-            {detail ? ` · ${detail}` : ''}
-          </Mono>
-          {coreVersion && <Mono>core {coreVersion}{hb ? ` · ${hb.liveRuns} live · cpu ${hb.cpuPct.toFixed(0)}%` : ''}</Mono>}
-          <Mono>relay {vault?.kind} · {vault?.relay}</Mono>
-          <Mono>permissions {vault?.caps.join(' · ')}</Mono>
+        <Card style={{ gap: 10 }}>
+          <Label style={{ fontWeight: '700' }}>Desktop</Label>
+          <Text style={{ color: T.ink, fontSize: 18, fontWeight: '700' }}>{vault?.core.name}</Text>
+          <Row k="Link" v={`${link.charAt(0).toUpperCase() + link.slice(1)}${detail ? `, ${detail}` : ''}`} />
+          {coreVersion && <Row k="Core" v={`${coreVersion}${hb ? `, ${hb.liveRuns} live, CPU ${hb.cpuPct.toFixed(0)}%` : ''}`} />}
+          <Row k="Relay" v={`${vault?.kind ?? ''} ${vault?.relay ?? ''}`.trim()} code />
+          <Row k="Allowed" v={(vault?.caps ?? []).map((c) => c.charAt(0).toUpperCase() + c.slice(1)).join(', ')} />
         </Card>
-        <Card style={{ gap: 6 }}>
-          <Label>This phone</Label>
-          <Mono>key {fp}</Mono>
-          <Mono>{secure.isHardwareBacked ? 'keys in the device keychain' : 'web preview: keys in browser storage (not secure)'}</Mono>
-          <Mono style={{ color: T.ink3 }}>The desktop shows this key under Devices. If they differ, revoke the device there.</Mono>
+        <Card style={{ gap: 10 }}>
+          <Label style={{ fontWeight: '700' }}>This phone</Label>
+          <Row k="Key" v={fp} code />
+          <Row k="Storage" v={secure.isHardwareBacked ? 'Device keychain' : 'Browser storage (web preview, not secure)'} />
+          <Mono style={{ color: T.ink3, fontSize: 12 }}>The desktop lists this key under Devices. If the two differ, revoke the device there.</Mono>
         </Card>
         <Button title="Forget this desktop" tone="danger" onPress={unpair} />
       </ScrollView>
+    </View>
+  );
+}
+
+function Row({ k, v, code }: { k: string; v: string; code?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 12 }}>
+      <Text style={{ color: T.ink3, fontSize: 12.5, width: 64 }}>{k}</Text>
+      {code ? (
+        <Code style={{ flex: 1, color: T.ink2 }} selectable>
+          {v}
+        </Code>
+      ) : (
+        <Text style={{ flex: 1, color: T.ink2, fontSize: 13 }}>{v}</Text>
+      )}
     </View>
   );
 }

@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+// Per-weight entry points, so the unused italic faces stay out of the bundle.
+import { B612_400Regular } from '@expo-google-fonts/b612/400Regular';
+import { B612_700Bold } from '@expo-google-fonts/b612/700Bold';
+import { B612Mono_400Regular } from '@expo-google-fonts/b612-mono/400Regular';
+import { B612Mono_700Bold } from '@expo-google-fonts/b612-mono/700Bold';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { pendingApprovals } from '@null/state';
-import { Dot, tick } from './components/ui';
+import { Dot, tick, Text } from './components/ui';
 import { useNull } from './lib/hooks';
 import { boot, useSession } from './lib/session';
 import { Approvals } from './screens/Approvals';
@@ -49,7 +55,7 @@ function Shell() {
         </View>
         <View style={st.linkPill} accessibilityLabel={`Desktop link ${link}`}>
           <Dot color={LINK_COLOR[link]} size={6} pulse={link === 'connecting'} />
-          <Text style={st.link}>{link}</Text>
+          <Text style={st.link}>{link.charAt(0).toUpperCase() + link.slice(1)}</Text>
         </View>
       </View>
       <View style={{ flex: 1 }}>
@@ -84,7 +90,7 @@ function Shell() {
               {/* Indicator lamp above the active tab */}
               <View style={[st.lamp, on && st.lampOn]} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Text style={[st.tabText, on && { color: T.ink }]}>{t.label}</Text>
+                <Text style={[st.tabText, on && { color: T.xenon, fontWeight: '700' }]}>{t.label}</Text>
                 {t.id === 'approvals' && approvals > 0 && <Text style={st.badge}>{approvals}</Text>}
               </View>
             </Pressable>
@@ -97,6 +103,8 @@ function Shell() {
 
 export function App() {
   const phase = useSession((s) => s.phase);
+  // Bundled B612: the console reads the same on every phone. If loading fails, the system font stands in.
+  const [fontsLoaded, fontError] = useFonts({ B612_400Regular, B612_700Bold, B612Mono_400Regular, B612Mono_700Bold });
   useEffect(() => {
     void boot();
   }, []);
@@ -104,7 +112,7 @@ export function App() {
     <SafeAreaProvider>
       <StatusBar style="light" />
       <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }} edges={['top', 'bottom']}>
-        {phase === 'loading' ? null : phase === 'paired' ? <Shell /> : <Pair />}
+        {phase === 'loading' || (!fontsLoaded && !fontError) ? null : phase === 'paired' ? <Shell /> : <Pair />}
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -112,7 +120,7 @@ export function App() {
 
 const st = StyleSheet.create({
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 10 },
-  brand: { color: T.xenon, fontSize: 15, letterSpacing: 7, fontWeight: '300', textShadowColor: 'rgba(244,241,234,0.35)', textShadowRadius: 8 },
+  brand: { color: T.xenon, fontSize: 15, letterSpacing: 3.5, fontWeight: '700', textShadowColor: 'rgba(244,241,234,0.3)', textShadowRadius: 8 },
   linkPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -126,7 +134,7 @@ const st = StyleSheet.create({
     borderTopColor: T.edgeTop,
     borderBottomColor: T.edgeBottom,
   },
-  link: { color: T.ink2, fontFamily: T.mono, fontSize: 9.5, letterSpacing: 1.3, textTransform: 'uppercase' },
+  link: { color: T.ink2, fontSize: 12 },
   tabs: {
     flexDirection: 'row',
     borderTopWidth: 1,
@@ -137,12 +145,11 @@ const st = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', paddingTop: 0, paddingBottom: 12, gap: 9 },
   lamp: { width: 22, height: 2, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: 'rgba(255,255,255,0.04)' },
   lampOn: { backgroundColor: T.xenon, boxShadow: '0 0 10px rgba(244,241,234,0.9), 0 2px 14px rgba(244,241,234,0.5)' },
-  tabText: { color: T.ink3, fontFamily: T.mono, fontSize: 9.5, letterSpacing: 1, textTransform: 'uppercase' },
+  tabText: { color: T.ink3, fontSize: 11.5 },
   badge: {
     color: '#120a02',
     backgroundColor: T.sodium,
-    fontFamily: T.mono,
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '700',
     minWidth: 15,
     textAlign: 'center',

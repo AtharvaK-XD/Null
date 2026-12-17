@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { PROVIDER_META } from '@null/protocol';
-import { Button, Card, Field, Header, Label, Mono, ProviderTag } from '../components/ui';
+import { Button, Card, Field, Header, Label, Lamp, Mono, ProviderTag, Segmented, Text } from '../components/ui';
 import { command, useNullShallow } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { T } from '../theme';
@@ -35,16 +35,12 @@ export function Launch({ onStarted }: { onStarted: (runId: string | null) => voi
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <Header title="Launch" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 14 }} keyboardShouldPersistTaps="handled">
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {(['agent', 'mission'] as const).map((m) => (
-            <Button key={m} title={m === 'agent' ? 'One agent' : 'Mission'} tone={mode === m ? 'primary' : 'default'} onPress={() => setMode(m)} style={{ flex: 1 }} />
-          ))}
-        </View>
+        <Segmented value={mode === 'agent' ? 'one agent' : 'mission'} options={['one agent', 'mission'] as const} onChange={(v) => setMode(v === 'mission' ? 'mission' : 'agent')} />
         {mode === 'mission' && <Mono>A planner splits the goal into tasks, you approve the plan, and agents work in parallel git worktrees.</Mono>}
 
         {mode === 'agent' && (
           <View style={{ gap: 8 }}>
-            <Label>Agent</Label>
+            <Label style={{ fontWeight: '700' }}>Agent</Label>
             {agents.map((a) => {
               const p = providers[a.provider];
               const ready = !!p?.installed && p.authState !== 'required';
@@ -53,11 +49,12 @@ export function Launch({ onStarted }: { onStarted: (runId: string | null) => voi
                 <Card key={a.id} onPress={() => setAgentId(a.id)} accent={on ? PROVIDER_META[a.provider].accent : undefined} style={{ gap: 4, padding: 12 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <ProviderTag provider={a.provider} />
-                    <Text style={{ color: T.ink, fontSize: 15, flex: 1 }}>{a.name}</Text>
-                    {!ready && <Mono style={{ color: T.sodium }}>{p?.installed ? 'sign-in' : 'not installed'}</Mono>}
+                    <Text style={{ color: T.ink, fontSize: 15, fontWeight: '700', flex: 1 }}>{a.name}</Text>
+                    {!ready && <Lamp>{p?.installed ? 'Sign in needed' : 'Not installed'}</Lamp>}
                   </View>
-                  <Mono numberOfLines={on ? 4 : 1}>
-                    {a.model} · {a.description}
+                  <Mono numberOfLines={on ? 4 : 1} style={{ fontSize: 12 }}>
+                    <Text style={{ color: T.ink3, fontSize: 12 }}>{a.model}</Text>
+                    {a.description ? `  ${a.description}` : ''}
                   </Mono>
                 </Card>
               );
@@ -66,15 +63,15 @@ export function Launch({ onStarted }: { onStarted: (runId: string | null) => voi
         )}
 
         <View style={{ gap: 6 }}>
-          <Label>Workspace</Label>
+          <Label style={{ fontWeight: '700' }}>Workspace</Label>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {[{ id: null as string | null, name: 'Scratch' }, ...workspaces].map((w) => (
               <Pressable key={w.id ?? 'none'} onPress={() => setWsId(w.id)}>
                 <Text
                   style={{
-                    color: wsId === w.id ? T.ink : T.ink2,
-                    fontFamily: T.mono,
-                    fontSize: 12,
+                    color: wsId === w.id ? T.xenon : T.ink2,
+                    fontSize: 13,
+                    fontWeight: wsId === w.id ? '700' : 'normal',
                     borderWidth: 1,
                     borderColor: wsId === w.id ? 'rgba(255,248,236,0.12)' : T.edgeSide,
                     borderTopColor: wsId === w.id ? 'rgba(255,248,236,0.3)' : T.edgeTop,
@@ -90,12 +87,12 @@ export function Launch({ onStarted }: { onStarted: (runId: string | null) => voi
               </Pressable>
             ))}
           </View>
-          {mode === 'mission' && !wsId && <Mono style={{ color: T.sodium }}>Missions need a git workspace.</Mono>}
+          {mode === 'mission' && !wsId && <Mono style={{ color: T.sodium }}>Missions need a git workspace. Add one on the desktop under Health.</Mono>}
         </View>
 
-        <Field value={prompt} onChangeText={setPrompt} placeholder={mode === 'agent' ? 'What should it do?' : 'Describe the goal…'} multiline />
+        <Field value={prompt} onChangeText={setPrompt} placeholder={mode === 'agent' ? 'What should it do? Name files and what done looks like.' : 'Describe the goal'} multiline />
         <Button title={mode === 'agent' ? 'Start run' : 'Start mission'} tone="primary" busy={busy} disabled={!prompt.trim() || (mode === 'agent' ? !agent : !wsId)} onPress={() => void start()} />
-        <Mono style={{ color: T.ink3 }}>Runs use the CLIs signed in on your desktop: your existing Claude and Gemini plans. Agents and policies are edited on the desktop (Forge).</Mono>
+        <Mono style={{ color: T.ink3, fontSize: 12 }}>Runs use the CLIs signed in on your desktop, so they count against your existing Claude and Gemini plans. Agents and their policies are edited on the desktop.</Mono>
       </ScrollView>
     </KeyboardAvoidingView>
   );

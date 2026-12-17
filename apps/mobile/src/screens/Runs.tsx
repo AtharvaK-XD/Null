@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { fmtDuration, fmtTokens, fmtUsd, isTerminal, resolveStateColor } from '@null/protocol';
 import { totalTokens } from '@null/state';
-import { Card, Empty, Header, Mono, ProviderTag, Segmented, StateBadge } from '../components/ui';
+import { Card, Empty, Header, ProviderTag, Segmented, StateBadge, Text } from '../components/ui';
 import { useNullShallow } from '../lib/hooks';
 import { T } from '../theme';
 
@@ -37,7 +37,7 @@ export function Runs({ onOpen }: { onOpen: (id: string) => void }) {
           <Card accent={isTerminal(r.state) ? undefined : resolveStateColor(r.state, r.provider)} onPress={() => onOpen(r.id)} style={{ gap: 6, paddingLeft: 16, opacity: isTerminal(r.state) ? 0.78 : 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <ProviderTag provider={r.provider} />
-              <Text style={{ color: T.ink, fontSize: 15, flex: 1 }} numberOfLines={1}>
+              <Text style={{ color: T.ink, fontSize: 15, fontWeight: '700', flex: 1 }} numberOfLines={1}>
                 {r.agentName}
               </Text>
               <StateBadge state={r.state} provider={r.provider} />
@@ -45,12 +45,23 @@ export function Runs({ onOpen }: { onOpen: (id: string) => void }) {
             <Text style={{ color: T.ink2, fontSize: 13 }} numberOfLines={2}>
               {r.title}
             </Text>
-            <Mono>
-              {fmtTokens(totalTokens(r.usage))} tok · {fmtUsd(r.costUsd)} · {r.children.length} sub · {fmtDuration((r.endedAt ? Date.parse(r.endedAt) : now) - Date.parse(r.startedAt ?? r.queuedAt))}
-            </Mono>
+            <View style={{ flexDirection: 'row', gap: 14 }}>
+              <Meta k="Tokens" v={fmtTokens(totalTokens(r.usage))} />
+              {(r.costUsd ?? 0) > 0 && <Meta k="Cost" v={fmtUsd(r.costUsd)} />}
+              {r.children.length > 0 && <Meta k="Sub-agents" v={String(r.children.length)} />}
+              <Meta k="Time" v={fmtDuration((r.endedAt ? Date.parse(r.endedAt) : now) - Date.parse(r.startedAt ?? r.queuedAt))} />
+            </View>
           </Card>
         )}
       />
     </View>
+  );
+}
+
+function Meta({ k, v }: { k: string; v: string }) {
+  return (
+    <Text style={{ color: T.ink3, fontSize: 11.5 }}>
+      {k} <Text style={{ color: T.ink2, fontVariant: ['tabular-nums'] }}>{v}</Text>
+    </Text>
   );
 }

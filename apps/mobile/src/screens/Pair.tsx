@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { Button, Card, Dot, Field, Label, Mono } from '../components/ui';
+import { Button, Card, Dot, Field, Label, Mono, Text } from '../components/ui';
 import { abortPairing, pair, useSession } from '../lib/session';
 import { T } from '../theme';
 
@@ -61,7 +61,7 @@ export function Pair() {
               ? 'Still not through. Check that this phone is on the same Wi-Fi as the desktop (or both are on Tailscale), and that the desktop firewall allows Null. Opening the address above in the phone browser with http:// should show “Upgrade Required”.'
               : 'The desktop will show this code once the phone gets through.'}
         </Text>
-        {reached && <Mono style={{ marginTop: 18 }}>waiting for approval…</Mono>}
+        {reached && <Mono style={{ marginTop: 18 }}>Waiting for the desktop to approve</Mono>}
         <Button title="Cancel" tone="ghost" onPress={abortPairing} style={{ marginTop: 24 }} />
       </View>
     );
@@ -75,10 +75,10 @@ export function Pair() {
         <Text style={st.tag}>Your agents, from anywhere.</Text>
 
         <Card style={{ gap: 12 }}>
-          <Label>1 · On the desktop</Label>
-          <Text style={st.copy}>Open Null → Devices, turn on a relay and press “Show code”.</Text>
+          <Label style={{ fontWeight: '700' }}>1. On the desktop</Label>
+          <Text style={st.copy}>Open Null, go to Devices, turn on the relay and press Show pairing code.</Text>
 
-          <Label>2 · Scan or paste the code</Label>
+          <Label style={{ fontWeight: '700' }}>2. Scan or paste the code</Label>
           {scanning && perm?.granted ? (
             <View style={st.camera}>
               <CameraView
@@ -113,7 +113,7 @@ export function Pair() {
             <Button title="Pair" tone={Platform.OS === 'web' ? 'primary' : 'default'} disabled={!code.trim().startsWith('null1:')} onPress={() => go(code)} style={{ flex: 1 }} />
           </View>
 
-          <Label>This device’s name</Label>
+          <Label style={{ fontWeight: '700' }}>Name this phone</Label>
           <Field value={name} onChangeText={setName} maxLength={60} />
         </Card>
 
@@ -132,7 +132,7 @@ const st = StyleSheet.create({
   wrap: { padding: 20, gap: 16, paddingTop: 40 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 },
   mark: { width: 72, height: 72, marginBottom: 14 },
-  logo: { color: T.xenon, fontSize: 44, fontWeight: '200', letterSpacing: 16 },
+  logo: { color: T.xenon, fontSize: 40, fontWeight: '700', letterSpacing: 10, textShadowColor: 'rgba(244,241,234,0.3)', textShadowRadius: 14 },
   tag: { color: T.ink2, fontSize: 14, marginTop: -8, marginBottom: 8 },
   copy: { color: T.ink2, fontSize: 13.5, lineHeight: 20, marginTop: 14 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -151,7 +151,7 @@ const st = StyleSheet.create({
     boxShadow: '0 6px 12px -4px rgba(0,0,0,0.9)',
   },
   flapTop: { position: 'absolute', left: 0, right: 0, top: 0, height: '50%', backgroundColor: 'rgba(255,248,236,0.035)' },
-  flapText: { color: T.xenon, fontFamily: T.mono, fontSize: 32, fontWeight: '600' },
+  flapText: { color: T.xenon, fontFamily: T.mono, fontSize: 32 },
   flapSplit: { position: 'absolute', left: 0, right: 0, top: '50%', height: 1.5, marginTop: -0.75, backgroundColor: '#000' },
   statusText: { color: T.ink, fontSize: 14 },
   camera: { height: 260, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' },
