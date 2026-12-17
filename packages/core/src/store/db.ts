@@ -1,8 +1,70 @@
-import Database from 'better-sqlite3';
+import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export type DB = Database.Database;
+type Param = string | number | bigint | null | Uint8Array | Buffer;
+type Params = Param[] | [Record<string, Param>];
+
+export interface Stmt {
+  run(...p: Params): { changes: number | bigint; lastInsertRowid: number | bigint };
+  get(...p: Params): unknown;
+  all(...p: Params): unknown[];
+}
+
+/**
+ * Thin better-sqlite3-shaped facade over Node's built-in `node:sqlite`.
+ * Built-in SQLite means no native module to rebuild for Electron's ABI.
+ */
+export class DB {
+  readonly raw: DatabaseSync;
+  private cache = new Map<string, StatementSync>();
+  private depth = 0;
+  constructor(file: string) {
+    this.raw = new DatabaseSync(file);
+  }
+  prepare(sql: string): Stmt {
+    let st = this.cache.get(sql);
+    if (!st) {
+      st = this.raw.prepare(sql);
+      this.cache.set(sql, st);
+    }
+    const s = st;
+    const norm = (p: Params): Param[] => p.map((v) => (v === undefined ? null : v)) as Param[];
+    return {
+      run: (...p) => s.run(...(norm(p) as never[])) as { changes: number | bigint; lastInsertRowid: number | bigint },
+      get: (...p) => s.get(...(norm(p) as never[])),
+      all: (...p) => s.all(...(norm(p) as never[])),
+    };
+  }
+  exec(sql: string): void {
+    this.raw.exec(sql);
+  }
+  pragma(p: string): void {
+    this.raw.exec(`pragma ${p}`);
+  }
+  /** Nested calls use savepoints. Returns a function, like better-sqlite3. */
+  transaction<A extends unknown[], R>(fn: (...a: A) => R): (...a: A) => R {
+    return (...a: A) => {
+      const sp = `sp${this.depth}`;
+      this.raw.exec(this.depth === 0 ? 'begin immediate' : `savepoint ${sp}`);
+      this.depth++;
+      try {
+        const r = fn(...a);
+        this.depth--;
+        this.raw.exec(this.depth === 0 ? 'commit' : `release ${sp}`);
+        return r;
+      } catch (e) {
+        this.depth--;
+        this.raw.exec(this.depth === 0 ? 'rollback' : `rollback to ${sp}; release ${sp}`);
+        throw e;
+      }
+    };
+  }
+  close(): void {
+    this.cache.clear();
+    this.raw.close();
+  }
+}
 
 /**
  * Local store (master prompt §29). Plain SQL migrations on better-sqlite3;
@@ -67,7 +129,7 @@ const MIGRATIONS: string[] = [
 
 export function openDb(file: string): DB {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
-  const db = new Database(file);
+  const db = new DB(file);
   db.pragma('journal_mode = WAL');
   db.pragma('synchronous = NORMAL');
   db.pragma('foreign_keys = ON');
