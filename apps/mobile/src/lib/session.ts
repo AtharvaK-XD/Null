@@ -48,7 +48,10 @@ async function deviceKeys(): Promise<DeviceKeys> {
 async function connectorFor(kind: PairedVault['kind'], relay: string, anon?: string): Promise<{ connector: RelayConnector; uid?: string }> {
   if (kind === 'null-relay') {
     if (!/^wss?:\/\//.test(relay)) throw new Error('This pairing code has an invalid relay address.');
-    if (relay.startsWith('ws://') && Platform.OS !== 'web' && !/^ws:\/\/(localhost|127\.|10\.|192\.168\.)/.test(relay))
+    // ws:// is allowed only on private networks: loopback, LAN, and Tailscale (100.64.0.0/10,
+    // WireGuard-encrypted). Anything else must be wss://.
+    const privateHost = /^ws:\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/;
+    if (relay.startsWith('ws://') && Platform.OS !== 'web' && !privateHost.test(relay))
       throw new Error('Refusing an unencrypted ws:// relay on a public address. Use wss://.');
     return { connector: nullRelayConnector(relay) };
   }
