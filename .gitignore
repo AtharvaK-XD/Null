@@ -1,0 +1,10 @@
+node_modules
+dist
+out
+.turbo
+*.log
+.env
+.env.local
+.null/
+coverage
+release
