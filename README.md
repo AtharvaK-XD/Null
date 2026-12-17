@@ -4,7 +4,9 @@ A local control room for AI coding agents. Null runs the official CLIs you are a
 
 ![Vault overview](docs/screenshots/vault-overview.png)
 
-> Status: desktop app and core engine work end to end. The mobile app and the encrypted relay are not built yet. See [docs/PROGRESS.md](docs/PROGRESS.md).
+<p><img src="docs/screenshots/mobile-vault.png" width="240" alt="Phone: vault"> <img src="docs/screenshots/mobile-inbox.png" width="240" alt="Phone: approvals"> <img src="docs/screenshots/mobile-run.png" width="240" alt="Phone: run"></p>
+
+> Status: core engine, desktop app, end-to-end encrypted relay and the Expo phone app work. Live CLI runs and native phone builds are not yet verified. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## What works today
 
@@ -12,6 +14,8 @@ A local control room for AI coding agents. Null runs the official CLIs you are a
 - **Agents and sub-agents**: versioned agent definitions with model, system prompt, tools, permission mode, path scope, budgets and a sub-agent roster. Agents delegate to each other through Null's MCP `delegate` tool. Claude Code's native sub-agents also show up as child runs.
 - **Missions**: a planner turns a goal into a task DAG; tasks run in parallel git worktrees; each is reviewed by the other provider; results merge into a local `null/mission/<id>` branch, tests run, and you get a factual report. Null never pushes.
 - **Desktop app** (`apps/desktop`): Electron with the core in a utility process, the 3D vault, run inspector (prompt parts, timeline, argv, usage), Forge (agent editor), missions, ledger, provider health, approval tray and a launcher (⌘K).
+- **Phone app** (`apps/mobile`, Expo): pair with a QR code and a 6-digit check, then watch the same 3D vault, follow runs and their sub-agents, message, interrupt or cancel agents, launch runs and missions, read the ledger, and answer approvals (Face ID for high-risk ones).
+- **Relay** (`packages/relay`, `packages/crypto`): end-to-end encrypted. Self-host the tiny `null-relay` server or use Supabase Realtime with the migration in `supabase/`.
 - **Simulator**: eight scenarios (sub-agent storms, rate limits, approval floods, missions...) so you can see everything without spending tokens. Simulated tokens are labelled and kept out of the real ledger.
 
 ## Run it
@@ -40,6 +44,28 @@ Renderer in a browser against a headless core running the `full-house` scenario 
 pnpm dev:web
 ```
 
+Self-hosted relay for your phone (put it behind TLS, e.g. Caddy or a Cloudflare tunnel, and use the `wss://` address in Devices):
+
+```bash
+pnpm --filter @null/relay start -- --port 7800
+```
+
+Phone app (Expo Go or a dev build):
+
+```bash
+pnpm --filter @null/mobile start
+```
+
+Then on the desktop open Devices, turn on the relay, press Show code, and scan it from the phone.
+
+Supabase relay instead: apply `supabase/migrations/*.sql` to your project, enable anonymous sign-ins, and paste the project URL and anon key into Devices. Check the migration locally with `supabase/tests/run.sh` (needs Postgres).
+
+Installers (written to `apps/desktop/release/`):
+
+```bash
+pnpm --filter @null/desktop dist
+```
+
 Headless core only:
 
 ```bash
@@ -49,11 +75,11 @@ pnpm --filter @null/core dev:headless -- --sim --scenario full-house --auto-appr
 Tests and typecheck:
 
 ```bash
-pnpm -r --filter "./packages/*" test
+pnpm test
 ```
 
 ```bash
-pnpm -r typecheck
+pnpm typecheck
 ```
 
 ## Using your subscriptions
@@ -67,6 +93,10 @@ Sign in to each CLI once in a terminal (`claude`, `gemini`). Null runs those CLI
 | `packages/protocol` | Event and command schemas (zod), status colours, formatting |
 | `packages/state` | Event-sourced reducer shared by every UI |
 | `packages/core` | Run manager, provider adapters, policy, approvals, missions, MCP server, SQLite store |
-| `packages/scene` | The React Three Fiber vault |
+| `packages/scene` | The React Three Fiber vault (desktop, and the phone via a DOM component) |
+| `packages/crypto` | Keys, sealed frames, pairing offers, SAS codes |
+| `packages/relay` | Relay transports (`null-relay`, Supabase), the phone-side client, the relay server |
 | `apps/desktop` | Electron app |
+| `apps/mobile` | Expo phone app |
+| `supabase/` | Relay migration (RLS) and its Postgres tests |
 | `docs/` | Master prompt, progress, decisions, security |

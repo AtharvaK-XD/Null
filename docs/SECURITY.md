@@ -26,6 +26,19 @@ Null runs agents that can edit files and run commands on your machine. These are
 
 Agents read repository content, web pages and tool output that may contain instructions. Null's defence is structural: whatever an agent is persuaded to try, the policy engine and approvals decide what actually runs. Keep risky agents in `ask` or `read_only` mode, and read approval previews before allowing.
 
-## Not built yet
+## Phones and the relay
 
-The relay (Supabase Realtime), device pairing, end-to-end encryption and per-device command signing are designed in the master prompt (§15–§17) but not implemented. Until they are, Null has no remote access surface.
+- **End-to-end encryption.** Each install has an Ed25519 signing key and an X25519 key. Per-direction session keys come from X25519 + HKDF-SHA256; frames are sealed with XChaCha20-Poly1305, and the routing header (`kind`, `from`, `to`, timestamp) is authenticated as associated data. The relay, self-hosted or Supabase, sees room ids, device ids, frame kinds, sizes and timing, never content.
+- **Pairing.** The desktop shows a QR code holding its public keys, the relay address and a single-use 32-byte secret that expires after 5 minutes. The phone's request is sealed with that secret. Both screens then show a 6-digit code derived from the secret and the phone's keys; approve only if they match. A pairing secret is discarded once a phone is approved.
+- **Commands.** Every remote command is an Ed25519-signed envelope. The core rejects bad signatures, timestamps more than 120 s off, and ids it has already seen (persisted in `command_log`), so captured commands cannot be replayed.
+- **Capabilities.** A phone can hold at most `observe`, `operate` and `approve`. Settings, agents, workspaces, policies and the relay itself (`configure`, `admin`) can only be changed on the desktop. "Always allow for this agent" cannot be set from a phone.
+- **High-risk approvals** from a phone require a fresh Face ID / Touch ID / fingerprint check. The web preview cannot do this, so it refuses them. This is an attestation by the phone app, not something the desktop can prove: someone who extracted a device's keys could claim it. Revoke lost devices under Devices.
+- **Revoke** removes the device locally, tells it to disconnect, and (on Supabase) removes its channel access.
+- **Key storage.** The core's keys are in `identity.json` (mode `0600`) in its data directory; its Supabase session is in `supabase-session.json` (`0600`). Phones keep keys in the Keychain/Keystore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`). The web preview falls back to `localStorage`: don't pair a real desktop from a shared browser.
+- **Supabase.** Apps use only the anon/publishable key; the desktop refuses a `service_role` key. RLS allows a vault's channel only to its owner and approved members. The pairing channel is open to any signed-in user who knows the room id, which only travels inside the QR code, and every frame on it is sealed with the pairing secret.
+- **Transport.** Phones refuse plain `ws://` relays on public addresses; put `null-relay` behind TLS (`wss://`). The relay limits message size, peers per room and frames per connection.
+
+Known gaps:
+
+- **No forward secrecy.** Session keys derive from long-term keys, so someone who records relay traffic and later steals the desktop's `identity.json` (or a phone's keys) can decrypt that recording. Ephemeral per-connection keys are planned.
+- The relay can see when you are active and roughly how much is happening.
