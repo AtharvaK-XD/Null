@@ -8,3 +8,5 @@ out
 .null/
 coverage
 release
+.expo/
+expo-env.d.ts

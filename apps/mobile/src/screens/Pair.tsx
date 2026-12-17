@@ -1,0 +1,113 @@
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
+import { Button, Card, Field, Label, Mono } from '../components/ui';
+import { abortPairing, pair, useSession } from '../lib/session';
+import { T } from '../theme';
+
+/** Pair with a desktop: scan the QR from Devices, compare the 6-digit code, wait for approval. */
+export function Pair() {
+  const phase = useSession((s) => s.phase);
+  const sas = useSession((s) => s.sas);
+  const error = useSession((s) => s.error);
+  const [code, setCode] = useState('');
+  const [name, setName] = useState(Platform.OS === 'ios' ? 'iPhone' : Platform.OS === 'android' ? 'Android' : 'Browser');
+  const [scanning, setScanning] = useState(false);
+  const [perm, requestPerm] = useCameraPermissions();
+
+  const go = (c: string) => {
+    setScanning(false);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    void pair(c, name);
+  };
+
+  if (phase === 'pairing') {
+    return (
+      <View style={st.center}>
+        <Label>Compare with your desktop</Label>
+        <Text style={st.sas} accessibilityLabel={`Code ${sas?.split('').join(' ') ?? ''}`}>
+          {sas ?? '······'}
+        </Text>
+        <Text style={st.copy}>
+          The desktop shows a request from “{name}”. Approve it only if both screens show this same code. If they differ, reject it: someone else may be trying to pair.
+        </Text>
+        <Mono style={{ marginTop: 18 }}>waiting for approval…</Mono>
+        <Button title="Cancel" tone="ghost" onPress={abortPairing} style={{ marginTop: 24 }} />
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled">
+        <Text style={st.logo}>NULL</Text>
+        <Text style={st.tag}>Your agents, from anywhere.</Text>
+
+        <Card style={{ gap: 12 }}>
+          <Label>1 · On the desktop</Label>
+          <Text style={st.copy}>Open Null → Devices, turn on a relay and press “Show code”.</Text>
+
+          <Label>2 · Scan or paste the code</Label>
+          {scanning && perm?.granted ? (
+            <View style={st.camera}>
+              <CameraView
+                style={StyleSheet.absoluteFill}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={({ data }) => {
+                  if (data.startsWith('null1:')) go(data);
+                }}
+              />
+              <View style={st.reticle} pointerEvents="none" />
+            </View>
+          ) : (
+            Platform.OS !== 'web' && (
+              <Button
+                title="Scan QR code"
+                tone="primary"
+                onPress={async () => {
+                  const p = perm?.granted ? perm : await requestPerm();
+                  if (p.granted) setScanning(true);
+                }}
+              />
+            )
+          )}
+          <Field value={code} onChangeText={setCode} placeholder="null1:…" autoCapitalize="none" autoCorrect={false} multiline style={{ fontFamily: T.mono, fontSize: 12 }} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button
+              title="Paste"
+              onPress={async () => setCode((await Clipboard.getStringAsync()).trim())}
+              style={{ flex: 1 }}
+            />
+            <Button title="Pair" tone={Platform.OS === 'web' ? 'primary' : 'default'} disabled={!code.trim().startsWith('null1:')} onPress={() => go(code)} style={{ flex: 1 }} />
+          </View>
+
+          <Label>This device’s name</Label>
+          <Field value={name} onChangeText={setName} maxLength={60} />
+        </Card>
+
+        {error && <Text style={st.error}>{error}</Text>}
+
+        <Text style={st.fine}>
+          Pairing exchanges public keys only. Everything between this phone and your desktop is end-to-end encrypted; the relay forwards ciphertext. Your AI subscriptions and their
+          logins never leave the desktop.
+        </Text>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const st = StyleSheet.create({
+  wrap: { padding: 20, gap: 16, paddingTop: 40 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 },
+  logo: { color: T.xenon, fontSize: 44, fontWeight: '200', letterSpacing: 16 },
+  tag: { color: T.ink2, fontSize: 14, marginTop: -8, marginBottom: 8 },
+  copy: { color: T.ink2, fontSize: 13.5, lineHeight: 20 },
+  sas: { color: T.xenon, fontFamily: T.mono, fontSize: 46, letterSpacing: 12, marginVertical: 18 },
+  camera: { height: 260, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' },
+  reticle: { position: 'absolute', left: '20%', right: '20%', top: '15%', bottom: '15%', borderWidth: 2, borderColor: 'rgba(244,241,234,0.7)', borderRadius: 14 },
+  error: { color: T.bad, fontSize: 13, lineHeight: 19 },
+  fine: { color: T.ink3, fontSize: 11.5, lineHeight: 17 },
+});
