@@ -12,10 +12,10 @@ export const cx = (...c: (string | false | null | undefined)[]): string => c.fil
 
 export function Panel({ title, right, children, className }: { title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx('glass flex min-h-0 flex-col rounded-xl', className)}>
+    <section className={cx('glass flex min-h-0 flex-col rounded-[10px]', className)}>
       {title !== undefined && (
-        <header className="hair flex items-center justify-between border-b px-4 py-2.5">
-          <h2 className="label !text-ink">{title}</h2>
+        <header className="plate flex h-10 shrink-0 items-center justify-between gap-3 rounded-t-[10px] px-4">
+          <h2 className="title truncate">{title}</h2>
           {right}
         </header>
       )}
@@ -24,79 +24,113 @@ export function Panel({ title, right, children, className }: { title?: ReactNode
   );
 }
 
+/** A section legend inside a panel: small, sentence case, printed on the metal. */
+export function Legend({ children, right, className }: { children: ReactNode; right?: ReactNode; className?: string }) {
+  return (
+    <div className={cx('flex items-baseline justify-between gap-2', className)}>
+      <h3 className="label font-bold !text-ink-2">{children}</h3>
+      {right}
+    </div>
+  );
+}
+
 export function Button({ tone = 'default', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'default' | 'primary' | 'danger' | 'ghost' }) {
   return (
     <button
       {...p}
       className={cx(
-        'no-drag inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 font-mono text-[11px] tracking-[0.08em] uppercase transition-colors disabled:opacity-40',
-        tone === 'primary' && 'bg-xenon text-black hover:bg-white',
-        tone === 'danger' && 'border border-bad/40 text-bad hover:bg-bad/10',
-        tone === 'default' && 'border border-white/10 bg-white/[0.04] text-ink hover:bg-white/[0.09]',
-        tone === 'ghost' && 'text-ink-2 hover:bg-white/[0.06] hover:text-ink',
+        'no-drag inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[6px] px-3 text-[12px] font-bold whitespace-nowrap disabled:pointer-events-none disabled:opacity-35',
+        tone === 'primary' && 'key key-primary',
+        tone === 'danger' && 'key key-danger',
+        tone === 'default' && 'key',
+        tone === 'ghost' && 'text-ink-2 transition-colors hover:bg-white/[0.05] hover:text-ink',
         className,
       )}
     />
   );
 }
 
-const fieldCls = 'w-full rounded-md border border-white/10 bg-black/40 px-2.5 py-1.5 text-[13px] text-ink placeholder:text-ink-3 focus:border-white/30 focus:outline-none';
+const fieldCls =
+  'well w-full rounded-[6px] px-2.5 py-1.5 text-[13px] text-ink placeholder:text-ink-3 transition-[border-color] focus:border-white/25 focus:outline-none';
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(fieldCls, p.className)} />;
 export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(fieldCls, 'font-mono text-[12px] leading-relaxed', p.className)} />;
-export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(fieldCls, 'appearance-none', p.className)} />;
+export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => (
+  <div className="relative">
+    <select {...p} className={cx(fieldCls, 'appearance-none pr-7', p.className)} />
+    <svg className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-3" width="9" height="6" viewBox="0 0 9 6" aria-hidden>
+      <path d="M1 1l3.5 3.5L8 1" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  </div>
+);
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="block space-y-1">
-      <span className="label">{label}</span>
+    <label className="block space-y-1.5">
+      <span className="label block">{label}</span>
       {children}
-      {hint && <span className="block text-[11px] text-ink-3">{hint}</span>}
+      {hint && <span className="block text-[11px] leading-snug text-ink-3">{hint}</span>}
     </label>
   );
 }
 
+/** An instrument readout: legend above, tabular figures in a recessed window. */
 export function Stat({ label, value, sub, accent }: { label: string; value: ReactNode; sub?: ReactNode; accent?: string }) {
   return (
     <div className="min-w-0">
-      <div className="label">{label}</div>
-      <div className="font-mono text-[20px] leading-tight text-ink" style={accent ? { color: accent } : undefined}>
-        {value}
+      <div className="label mb-1">{label}</div>
+      <div className="well rounded-[5px] px-2 py-1">
+        <div className="num truncate text-[17px] leading-tight text-ink" style={accent ? { color: accent, textShadow: `0 0 10px ${accent}44` } : undefined}>
+          {value}
+        </div>
       </div>
-      {sub && <div className="font-mono text-[11px] text-ink-3">{sub}</div>}
+      {sub && <div className="num mt-1 truncate text-[11px] text-ink-3">{sub}</div>}
     </div>
   );
 }
 
+const LIVE: RunState[] = ['starting', 'thinking', 'tool', 'delegating', 'awaiting_approval'];
+
 export function StateBadge({ state, provider }: { state: RunState; provider: ProviderId }) {
   const c = resolveStateColor(state, provider);
   const st = STATE_STYLE[state];
+  const live = LIVE.includes(state);
   return (
-    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.12em] uppercase" style={{ color: c }} title={st.description}>
-      <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: c, boxShadow: `0 0 8px ${c}` }} />
+    <span className="inline-flex items-center gap-1.5 text-[11.5px] whitespace-nowrap" style={{ color: c }} title={st.description}>
+      <span className={cx('led', live && 'led-pulse')} style={{ color: c }} />
       {st.label}
     </span>
   );
 }
 
+/** Provider as a small enamel badge in its own colour. */
 export function ProviderTag({ provider }: { provider: ProviderId }) {
   const m = PROVIDER_META[provider];
   return (
-    <span className="rounded border px-1.5 py-px font-mono text-[9.5px] tracking-[0.12em]" style={{ color: m.accent, borderColor: `${m.accent}55` }}>
+    <span
+      className="inline-flex h-[18px] items-center rounded-[4px] px-1.5 text-[10px] font-bold"
+      style={{ color: m.accent, background: `color-mix(in srgb, ${m.accent} 12%, #0b0b0a)`, boxShadow: `inset 0 0 0 1px ${m.accent}40, inset 0 1px 0 rgba(255,255,255,0.06)` }}
+      title={m.label}
+    >
       {m.short}
     </span>
   );
 }
 
+/** Bar gauge in a sunk channel. */
 export function Bar({ value, color = '#F4F1EA' }: { value: number; color?: string }) {
+  const v = Math.max(0, Math.min(1, value));
   return (
-    <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
-      <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, background: color }} />
+    <div className="well h-[6px] w-full overflow-hidden rounded-full !border-0">
+      <div
+        className="h-full rounded-full transition-[width] duration-500"
+        style={{ width: `${v * 100}%`, background: `linear-gradient(180deg, ${color}, color-mix(in srgb, ${color} 70%, black))`, boxShadow: v > 0 ? `0 0 6px ${color}66` : undefined }}
+      />
     </div>
   );
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="px-4 py-10 text-center text-[12px] text-ink-3">{children}</div>;
+  return <div className="mx-4 my-6 rounded-[8px] border border-dashed border-white/[0.07] px-5 py-8 text-center text-[12.5px] leading-relaxed text-ink-3">{children}</div>;
 }
 
 export async function run<T>(p: Promise<{ ok: boolean; data?: unknown; error?: { message: string } }>, onError?: (m: string) => void): Promise<T | null> {
@@ -113,3 +147,50 @@ export const PLATFORM: string =
   (window as unknown as { nullDesktop?: { platform?: string } }).nullDesktop?.platform ?? (/mac/i.test(navigator.platform) ? 'darwin' : 'web');
 /** Shortcut modifier as people expect to read it on this platform. */
 export const MOD = PLATFORM === 'darwin' ? '⌘' : 'Ctrl ';
+
+/** A row of interlocked keys where exactly one stays down: tabs, filters, modes. */
+export function Segmented<T extends string>({ value, options, onChange, className }: { value: T; options: readonly (readonly [T, ReactNode])[]; onChange: (v: T) => void; className?: string }) {
+  return (
+    <div role="tablist" className={cx('well flex gap-[3px] rounded-[7px] p-[3px]', className)}>
+      {options.map(([id, label]) => {
+        const on = id === value;
+        return (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(id)}
+            className={cx(
+              'h-7 flex-1 rounded-[5px] px-2.5 text-[12px] whitespace-nowrap transition-colors',
+              on ? 'key font-bold text-xenon' : 'text-ink-3 hover:text-ink-2',
+            )}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** snake_case state to a sentence-case legend. */
+export const human = (s: string): string => {
+  const t = s.replaceAll('_', ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+/** A toggle switch: a lever in a slot, lit when on. */
+export function Toggle({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-3 text-[12.5px] text-ink-2">
+      <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="well relative h-[18px] w-[32px] shrink-0 rounded-full peer-focus-visible:outline peer-focus-visible:outline-1 peer-focus-visible:outline-xenon">
+        <span
+          className={cx('key absolute top-[1px] h-[14px] w-[14px] rounded-full transition-[left] duration-150', checked ? 'left-[15px]' : 'left-[1px]')}
+          style={checked ? { boxShadow: '0 0 8px rgba(244,241,234,0.5), inset 0 1px 0 rgba(255,255,255,0.3)', background: '#e9e4d9' } : undefined}
+        />
+      </span>
+      <span>{children}</span>
+    </label>
+  );
+}

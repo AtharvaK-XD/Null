@@ -120,27 +120,29 @@ export function App() {
 
       <TopBar status={status} onLaunch={() => setLaunchOpen(true)} />
 
-      {/* Left rail */}
-      <nav className="glass no-drag absolute top-16 left-4 flex flex-col gap-1 rounded-xl p-1.5">
-        {NAV.map((n) => (
-          <button
-            key={n.id}
-            onClick={() => setScreen(n.id)}
-            className={cx(
-              'flex w-[92px] items-center justify-between rounded-md px-2.5 py-2 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors',
-              screen === n.id ? 'bg-white/[0.1] text-xenon' : 'text-ink-2 hover:bg-white/[0.05] hover:text-ink',
-            )}
-          >
-            {n.label}
-            <span className="text-ink-3">{n.key}</span>
-          </button>
-        ))}
-        <div className="my-1 h-px bg-white/[0.06]" />
+      {/* Left rail: the key bank. Screens on top, camera presets below. */}
+      <nav className="glass no-drag absolute top-[68px] left-4 flex w-[124px] flex-col gap-1.5 rounded-[10px] p-2" aria-label="Screens">
+        {NAV.map((n) => {
+          const on = screen === n.id;
+          return (
+            <button
+              key={n.id}
+              onClick={() => setScreen(n.id)}
+              data-down={on}
+              aria-current={on ? 'page' : undefined}
+              className={cx('key flex h-8 items-center gap-2 rounded-[6px] px-2 text-[12px]', on ? 'font-bold text-xenon' : 'text-ink-2 hover:text-ink')}
+            >
+              <span className={cx('led !h-[5px] !w-[5px]', !on && 'led-off')} style={{ color: '#f4f1ea' }} />
+              <span className="flex-1 text-left">{n.label}</span>
+              <kbd className="num text-[10px] text-ink-3">{n.key}</kbd>
+            </button>
+          );
+        })}
         <ShotButtons shot={shot} setShot={setShot} />
       </nav>
 
       {screen !== 'vault' && (
-        <div className="absolute top-16 bottom-4 left-[132px] w-[460px]">
+        <div className="absolute top-[68px] bottom-4 left-[152px] w-[460px]">
           {screen === 'runs' && <Runs selectedRunId={selectedRunId} onSelect={selectRun} />}
           {screen === 'agents' && <Agents />}
           {screen === 'missions' && <Missions onSelectRun={selectRun} />}
@@ -162,7 +164,7 @@ export function App() {
       )}
 
       {selectedRunId && (
-        <div className="absolute top-16 right-4 bottom-4 w-[480px]">
+        <div className="absolute top-[68px] right-4 bottom-4 w-[480px]">
           <Inspector runId={selectedRunId} onClose={() => selectRun(null)} onSelect={selectRun} />
         </div>
       )}
@@ -182,17 +184,23 @@ function ShotButtons({ shot, setShot }: { shot: string; setShot: (s: string) => 
     ['armory', 'Armory'],
   ] as const;
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="label px-2.5 pt-1 !text-[9px]">Camera</span>
-      {shots.map(([id, label]) => (
-        <button
-          key={id}
-          onClick={() => setShot(id)}
-          className={cx('rounded px-2.5 py-1 text-left font-mono text-[10px] tracking-[0.1em] uppercase', shot === id ? 'text-xenon' : 'text-ink-3 hover:text-ink')}
-        >
-          {label}
-        </button>
-      ))}
+    <div className="mt-1.5 border-t border-black pt-2 shadow-[inset_0_1px_0_rgba(255,248,236,0.04)]">
+      <div className="label mb-1.5 px-0.5">Camera</div>
+      <div className="grid grid-cols-2 gap-1">
+        {shots.map(([id, label]) => {
+          const on = shot === id;
+          return (
+            <button
+              key={id}
+              onClick={() => setShot(id)}
+              data-down={on}
+              className={cx('key h-7 rounded-[5px] text-[11px]', id === 'overview' && 'col-span-2', on ? 'font-bold text-xenon' : 'text-ink-3 hover:text-ink')}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -209,41 +217,58 @@ function TopBar({ status, onLaunch }: { status: string; onLaunch: () => void }) 
   const approvals = useNull((s) => pendingApprovals(s).length);
   const relay = useNull((s) => s.relay.state);
   const sim = useNull((s) => Object.values(s.runs).some((r) => r.provider === 'sim'));
-  const dot = status === 'online' ? COLORS.green : status === 'connecting' ? COLORS.sodium : COLORS.red;
+  const coreLamp = status === 'online' ? COLORS.green : status === 'connecting' ? COLORS.sodium : COLORS.red;
+  const relayUp = relay === 'online';
 
   return (
-    <header className="drag absolute top-0 right-0 left-0 flex h-12 items-center gap-6 px-5 pl-20">
-      <div className="flex items-center gap-2.5">
-        <img src={mark} alt="" width={22} height={22} className="pointer-events-none select-none" draggable={false} />
-        <span className="text-[17px] font-semibold tracking-[0.32em] text-xenon">NULL</span>
-        <span className="font-mono text-[10px] tracking-[0.14em] text-ink-3">BLACK VAULT</span>
+    <header className="drag absolute top-0 right-0 left-0 flex h-[60px] items-center gap-3 pr-4 pl-20">
+      <div className="mr-1 flex items-center gap-2">
+        <img src={mark} alt="" width={24} height={24} className="pointer-events-none select-none" draggable={false} />
+        <span className="text-[16px] font-bold tracking-[0.2em] text-xenon">NULL</span>
       </div>
-      <div className="flex items-center gap-1.5 font-mono text-[10.5px] tracking-[0.1em] text-ink-2 uppercase">
-        <span className="h-1.5 w-1.5 rounded-full" style={{ background: dot, boxShadow: `0 0 8px ${dot}` }} />
-        core {status}
+
+      {/* The instrument strip: one recessed window, readouts separated by etched lines. */}
+      <div className="glass no-drag flex h-10 items-stretch rounded-[8px] p-1">
+        <div className="well flex items-stretch rounded-[5px]">
+          <Readout label="Live" value={String(live)} />
+          <Readout label="Queued" value={String(queued)} />
+          <Readout label="Tokens/s" value={String(tps)} />
+          <Readout label="Tokens" value={fmtTokens(tokens)} title={`${fmtTokens(real)} real, ${fmtTokens(tokens - real)} simulated`} />
+          <Readout label="API cost" value={cost === 0 ? '$0.00' : cost < 0.01 ? '<$0.01' : fmtUsd(cost)} title="Metered API usage only. Subscription CLIs report tokens, not dollars." last />
+        </div>
       </div>
-      <Metric label="Live" value={String(live)} />
-      <Metric label="Queued" value={String(queued)} />
-      <Metric label="Tok/s" value={String(tps)} />
-      <Metric label="Tokens" value={fmtTokens(tokens)} title={`${fmtTokens(real)} real · ${fmtTokens(tokens - real)} simulated`} />
-      <Metric label="API cost" value={fmtUsd(cost)} title="Only metered API usage. Subscription CLIs show tokens, not dollars." />
-      {approvals > 0 && <Metric label="Approvals" value={String(approvals)} accent={COLORS.sodium} />}
-      {sim && <span className="rounded border border-sim/40 px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.14em] text-sim">SIMULATED DATA</span>}
+
+      {/* Annunciator panel: lamps light only when they have something to say. */}
+      <div className="glass no-drag flex h-10 items-center gap-1 rounded-[8px] px-1.5">
+        <span className="lamp lamp-on" style={{ ['--lamp' as string]: coreLamp }} title={`Core ${status}`}>
+          Core
+        </span>
+        <span className={cx('lamp', relayUp && 'lamp-on')} style={{ ['--lamp' as string]: COLORS.green }} title={`Relay ${relay}`}>
+          Relay
+        </span>
+        <span className={cx('lamp', approvals > 0 && 'lamp-on led-pulse')} title={approvals > 0 ? `${approvals} waiting for you` : 'Nothing waiting'}>
+          {approvals > 0 ? `Approve ${approvals}` : 'Approve'}
+        </span>
+        <span className={cx('lamp', sim && 'lamp-on')} style={{ ['--lamp' as string]: COLORS.sim }} title={sim ? 'Some runs are simulated' : 'All data is real'}>
+          Sim
+        </span>
+      </div>
+
       <div className="flex-1" />
-      <span className="font-mono text-[10px] tracking-[0.12em] text-ink-3 uppercase">relay {relay}</span>
-      {/* Windows/Linux draw the native window buttons (≈138px) over the top-right corner. */}
-      <Button tone="primary" style={{ marginRight: OVERLAY_INSET }} onClick={onLaunch}>
-        Launch {MOD}K
+      {/* Windows/Linux draw the native window buttons (about 138px) over the top-right corner. */}
+      <Button tone="primary" className="h-9 px-4 text-[12.5px]" style={{ marginRight: OVERLAY_INSET }} onClick={onLaunch}>
+        Launch run
+        <kbd className="num rounded-[3px] border border-black/20 bg-black/[0.07] px-1 text-[10px] font-normal">{MOD}K</kbd>
       </Button>
     </header>
   );
 }
 
-function Metric({ label, value, accent, title }: { label: string; value: string; accent?: string; title?: string }) {
+function Readout({ label, value, title, last }: { label: string; value: string; title?: string; last?: boolean }) {
   return (
-    <div className="flex items-baseline gap-1.5" title={title}>
-      <span className="label !text-[9.5px]">{label}</span>
-      <span className="font-mono text-[13px] text-ink" style={accent ? { color: accent } : undefined}>
+    <div className={cx('flex min-w-[64px] flex-col justify-center px-3', !last && 'border-r border-black shadow-[1px_0_0_rgba(255,248,236,0.04)]')} title={title}>
+      <span className="text-[9.5px] leading-none text-ink-3">{label}</span>
+      <span className="num mt-[3px] text-[13px] leading-none text-xenon" style={{ textShadow: '0 0 8px rgba(244,241,234,0.25)' }}>
         {value}
       </span>
     </div>

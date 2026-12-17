@@ -16,40 +16,60 @@ export function Approvals({ beside = false }: { beside?: boolean }) {
   const a = list[0];
   if (!a) return null;
   const left = Math.max(0, Math.round((Date.parse(a.expiresAt) - now) / 1000));
+  const total = Math.max(1, Math.round((Date.parse(a.expiresAt) - Date.parse(a.createdAt)) / 1000));
   const riskColor = a.risk === 'high' ? COLORS.red : a.risk === 'medium' ? COLORS.sodium : COLORS.green;
+  const riskText = a.risk === 'high' ? 'High risk' : a.risk === 'medium' ? 'Medium risk' : 'Low risk';
 
   const resolve = (decision: 'allow' | 'deny', remember: 'once' | 'run' | 'agent' = 'once') =>
     void bridge.command('approval.resolve', { approvalId: a.id, decision, remember });
 
   return (
-    <div role="alertdialog" aria-label="Approval required" className={cx('glass absolute bottom-5 rounded-xl border-sodium/30 p-4', beside ? 'left-[608px] w-[min(640px,calc(100%-624px))]' : 'left-1/2 w-[640px] -translate-x-1/2')}>
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-sodium" />
-          <span className="label !text-sodium">Approval · {a.agentName}</span>
-          <span className="rounded border px-1.5 font-mono text-[9.5px] tracking-[0.12em] uppercase" style={{ color: riskColor, borderColor: `${riskColor}66` }}>
-            {a.risk} risk
-          </span>
+    <div
+      role="alertdialog"
+      aria-label={`${a.agentName} wants to run ${a.tool}`}
+      className={cx('glass absolute bottom-5 overflow-hidden rounded-[10px]', beside ? 'left-[628px] w-[min(640px,calc(100%-644px))]' : 'left-1/2 w-[640px] -translate-x-1/2')}
+    >
+      {/* Hazard edge: the sheet is lit from its top by the sodium lamp. */}
+      <div className="h-[3px] bg-sodium shadow-[0_0_14px_rgba(255,154,60,0.7)]" />
+      <div className="p-4 pt-3.5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-[11.5px] text-sodium">
+              <span className="led led-pulse" style={{ color: COLORS.sodium }} />
+              Waiting for you
+              {list.length > 1 && <span className="text-ink-3">{`, ${list.length - 1} more queued`}</span>}
+            </div>
+            <h2 className="mt-1 truncate text-[16px] font-bold text-ink">
+              {a.agentName} wants to use <span className="num font-normal text-xenon">{a.tool}</span>
+            </h2>
+          </div>
+          <div className="shrink-0 text-right">
+            <span className="lamp lamp-on" style={{ ['--lamp' as string]: riskColor }}>
+              {riskText}
+            </span>
+            <div className="num mt-1.5 text-[11px] text-ink-3" title="Denied automatically when this reaches zero">
+              Auto-deny {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+            </div>
+          </div>
         </div>
-        <span className="font-mono text-[11px] text-ink-3">
-          {list.length > 1 ? `+${list.length - 1} more · ` : ''}auto-deny in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
-        </span>
-      </div>
-      <div className="mt-2 font-mono text-[12px] text-ink">{a.tool}</div>
-      <pre className="mt-1 max-h-32 overflow-auto rounded-md bg-black/50 p-2.5 font-mono text-[11px] whitespace-pre-wrap text-ink-2 select-text">{a.preview}</pre>
-      <div className="mt-1 text-[11px] text-ink-3">{a.reason}</div>
-      <div className="mt-3 flex gap-2">
-        <Button tone="primary" onClick={() => resolve('allow')}>
-          Allow once
-        </Button>
-        <Button onClick={() => resolve('allow', 'run')}>Allow for this run</Button>
-        <Button className={cx(a.risk === 'high' && 'hidden')} onClick={() => resolve('allow', 'agent')} title="Never offered for high-risk actions">
-          Always for agent
-        </Button>
-        <div className="flex-1" />
-        <Button tone="danger" onClick={() => resolve('deny')}>
-          Deny
-        </Button>
+        <pre className="well num mt-3 max-h-36 overflow-auto rounded-[6px] p-3 text-[11.5px] leading-relaxed whitespace-pre-wrap text-ink-2 select-text">{a.preview}</pre>
+        {a.reason && <p className="mt-2 text-[12px] text-ink-3">{a.reason}</p>}
+        <div className="well mt-3 h-[3px] overflow-hidden rounded-full !border-0">
+          <div className="h-full bg-sodium/70 transition-[width] duration-1000 ease-linear" style={{ width: `${Math.min(100, (left / total) * 100)}%` }} />
+        </div>
+        <div className="mt-3 flex gap-2">
+          <Button tone="primary" onClick={() => resolve('allow')}>
+            Allow once
+          </Button>
+          <Button onClick={() => resolve('allow', 'run')}>Allow for this run</Button>
+          <Button className={cx(a.risk === 'high' && 'hidden')} onClick={() => resolve('allow', 'agent')} title="Never offered for high-risk actions">
+            Always allow for this agent
+          </Button>
+          <div className="flex-1" />
+          <Button tone="danger" onClick={() => resolve('deny')}>
+            Deny
+          </Button>
+        </div>
       </div>
     </div>
   );

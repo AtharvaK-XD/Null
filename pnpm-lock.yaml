@@ -28,6 +28,13 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))
 
   apps/desktop:
+    dependencies:
+      '@fontsource/b612':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/b612-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
     devDependencies:
       '@null/core':
         specifier: workspace:*
@@ -1088,6 +1095,12 @@ packages:
   '@expo/xcpretty@4.4.7':
     resolution: {integrity: sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg==}
     hasBin: true
+
+  '@fontsource/b612-mono@5.3.1':
+    resolution: {integrity: sha512-p2HeU6635VTmoCntMHDGeGHLiP5b0Mv7NSNDYy5aN1sKWmwhmOiou8EPI4qRyjpGCuVvJFUZLf5/EmuHNxa2Ag==}
+
+  '@fontsource/b612@5.3.1':
+    resolution: {integrity: sha512-Vq7gDC4OlNDArQNBNa/6Uy57ft6eOVfUwTnzDGt4n2pbYQ5zV/LrQNG62C21SFGk/CaILbsTpUBg0J3eyKo7Mg==}
 
   '@hono/node-server@2.1.13':
     resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
@@ -5855,7 +5868,7 @@ snapshots:
       resolve-from: 5.0.0
       tinyglobby: 0.2.17
     optionalDependencies:
-      expo: 58.1.4(@babel/core@7.29.20)(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-webview@14.0.1(react-native@0.88.2(@babel/core@7.29.20)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)(typescript@7.0.2)
+      expo: 58.1.4(@babel/core@7.29.20)(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(react-dom@19.3.1(react@19.3.1))(react-native-web@0.21.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-native-webview@14.0.1(react-native@0.88.2(@babel/core@7.29.20)(@types/react@19.3.4)(react@19.3.1))(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.20)(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -6031,6 +6044,10 @@ snapshots:
       '@babel/code-frame': 7.29.20
       chalk: 4.1.2
       js-yaml: 4.3.3
+
+  '@fontsource/b612-mono@5.3.1': {}
+
+  '@fontsource/b612@5.3.1': {}
 
   '@hono/node-server@2.1.13(hono@4.13.27)':
     dependencies:
@@ -7016,7 +7033,7 @@ snapshots:
       react-refresh: 0.14.2
     optionalDependencies:
       '@babel/runtime': 7.29.20
-      expo: 58.1.4(@babel/core@7.29.20)(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-webview@14.0.1(react-native@0.88.2(@babel/core@7.29.20)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)(typescript@7.0.2)
+      expo: 58.1.4(@babel/core@7.29.20)(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(react-dom@19.3.1(react@19.3.1))(react-native-web@0.21.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-native-webview@14.0.1(react-native@0.88.2(@babel/core@7.29.20)(@types/react@19.3.4)(react@19.3.1))(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.20)(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
     transitivePeerDependencies:
       - '@babel/core'
       - supports-color

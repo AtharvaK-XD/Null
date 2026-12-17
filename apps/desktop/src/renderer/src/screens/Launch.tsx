@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { PROVIDER_META } from '@null/protocol';
 import { bridge } from '../bridge';
-import { Button, MOD, Field, Select, Textarea, run, useNullShallow } from '../ui';
+import { Button, MOD, Field, ProviderTag, Select, Textarea, run, useNullShallow } from '../ui';
 
 /** ⌘K: start a run with any agent, against any workspace. */
 export function Launch({ onClose, onStarted }: { onClose: () => void; onStarted: (runId: string) => void }) {
@@ -29,20 +29,24 @@ export function Launch({ onClose, onStarted }: { onClose: () => void; onStarted:
   };
 
   return (
-    <div className="absolute inset-0 flex items-start justify-center bg-black/40 pt-[14vh]" onClick={onClose}>
-      <div className="glass w-[620px] space-y-3 rounded-xl p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="label !text-ink">Launch a run</div>
+    <div className="absolute inset-0 flex items-start justify-center bg-black/55 pt-[14vh] backdrop-blur-[2px]" onClick={onClose}>
+      <div role="dialog" aria-label="Launch a run" className="glass w-[620px] overflow-hidden rounded-[12px]" onClick={(e) => e.stopPropagation()}>
+        <header className="plate flex h-11 items-center justify-between px-5">
+          <h2 className="title">Launch a run</h2>
+          {agent && <ProviderTag provider={agent.provider} />}
+        </header>
+        <div className="space-y-4 p-5">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Agent">
             <Select value={agentId} onChange={(e) => setAgentId(e.target.value)}>
               {agents.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} — {PROVIDER_META[a.provider].short} · {a.model}
+                  {a.name} ({PROVIDER_META[a.provider].label}, {a.model})
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Workspace" hint={workspaces.length ? undefined : 'No workspace yet: add one in Health.'}>
+          <Field label="Workspace" hint={workspaces.length ? undefined : 'Add a folder in Health to run against a repo.'}>
             <Select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)}>
               <option value="">Scratch (no repo)</option>
               {workspaces.map((w) => (
@@ -62,23 +66,28 @@ export function Launch({ onClose, onStarted }: { onClose: () => void; onStarted:
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && prompt.trim()) void start();
             }}
-            placeholder="What should this agent do?"
+            placeholder="Describe the job. Be specific about files, constraints and what done looks like."
           />
         </Field>
         {unavailable && (
-          <div className="text-[12px] text-sodium">
-            {PROVIDER_META[agent.provider].label} is {prov?.installed ? 'installed but has no headless mode' : 'not installed'} on this machine. Null will report the run as failed.
+          <div className="flex gap-2 rounded-[6px] border border-sodium/25 bg-sodium/[0.07] p-2.5 text-[12px] leading-snug text-sodium">
+            <span className="led mt-1 shrink-0" style={{ color: '#ff9a3c' }} />
+            <span>
+            {PROVIDER_META[agent.provider].label} is {prov?.installed ? 'installed but has no headless mode' : 'not installed'} on this machine. The run will fail. Install it or pick another agent.</span>
           </div>
         )}
-        {err && <div className="font-mono text-[11px] text-bad">{err}</div>}
-        <div className="flex justify-end gap-2">
+        {err && <div className="text-[12px] text-bad">{err}</div>}
+        </div>
+        <footer className="flex items-center justify-end gap-2 border-t border-black px-5 py-3 shadow-[inset_0_1px_0_rgba(255,248,236,0.04)]">
+          <span className="mr-auto text-[11.5px] text-ink-3">Runs start in the vault and stream here and to your phone.</span>
           <Button tone="ghost" onClick={onClose}>
-            Esc
+            Cancel
           </Button>
           <Button tone="primary" disabled={!agentId || !prompt.trim() || busy} onClick={() => void start()}>
-            Start {MOD}↵
+            {busy ? 'Starting' : 'Start run'}
+            <kbd className="num rounded-[3px] border border-black/20 bg-black/[0.07] px-1 text-[10px] font-normal">{MOD}↵</kbd>
           </Button>
-        </div>
+        </footer>
       </div>
     </div>
   );

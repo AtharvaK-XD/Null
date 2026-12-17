@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { COLORS } from '@null/protocol';
 import type { MissionView } from '@null/state';
 import { bridge } from '../bridge';
-import { Button, Empty, Field, Input, Panel, Select, Textarea, cx, run, useNull, useNullShallow } from '../ui';
+import { Button, Empty, Field, Input, Legend, Panel, Select, Textarea, Toggle, cx, human, run, useNull, useNullShallow } from '../ui';
 
 const STATE_COLOR: Record<string, string> = {
   planning: COLORS.xenon,
@@ -40,15 +40,18 @@ function MissionRow({ id, onOpen }: { id: string; onOpen: () => void }) {
   const tasks = Object.values(m.tasks);
   const done = tasks.filter((t) => t.state === 'completed').length;
   return (
-    <button onClick={onOpen} className="block w-full border-b border-white/[0.04] px-4 py-3 text-left hover:bg-white/[0.04]">
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[13px] text-ink">{m.goal}</span>
-        <span className="shrink-0 font-mono text-[10px] tracking-[0.12em] uppercase" style={{ color: STATE_COLOR[m.state] }}>
-          {m.state.replaceAll('_', ' ')}
-        </span>
+    <button onClick={onOpen} className="block w-full border-b border-black px-4 py-3 text-left shadow-[0_1px_0_rgba(255,248,236,0.03)] transition-colors hover:bg-white/[0.03]">
+      <div className="flex items-start justify-between gap-3">
+        <span className="line-clamp-2 text-[13.5px] leading-snug text-ink">{m.goal}</span>
+        <MissionState state={m.state} />
       </div>
-      <div className="mt-1 font-mono text-[10.5px] text-ink-3">
-        {tasks.length ? `${done}/${tasks.length} tasks` : 'planning…'} · {m.createdAt.slice(0, 16).replace('T', ' ')}
+      <div className="mt-2 flex items-center gap-3">
+        <div className="well h-[5px] flex-1 overflow-hidden rounded-full !border-0">
+          <div className="h-full bg-ok/80" style={{ width: tasks.length ? `${(done / tasks.length) * 100}%` : '0%' }} />
+        </div>
+        <span className="num shrink-0 text-[11px] text-ink-3">
+          {tasks.length ? `${done} of ${tasks.length} tasks` : 'Planning'}, {m.createdAt.slice(0, 16).replace('T', ' ')}
+        </span>
       </div>
     </button>
   );
@@ -79,17 +82,17 @@ function NewMission({ onDone }: { onDone: (id: string | null) => void }) {
   };
 
   return (
-    <Panel className="h-full" title="New mission" right={<Button tone="ghost" onClick={() => onDone(null)}>✕</Button>}>
-      <div className="space-y-3 p-4">
+    <Panel className="h-full" title="New mission" right={<Button tone="ghost" className="!h-7" onClick={() => onDone(null)}>Cancel</Button>}>
+      <div className="space-y-4 p-4">
         <Field label="Goal">
           <Textarea rows={5} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Add rate limiting to the public API and cover it with tests." />
         </Field>
         <Field label="Workspace" hint="Missions need a git repository to create worktrees in.">
           <Select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)}>
-            <option value="">— none —</option>
+            <option value="">Pick a repository</option>
             {workspaces.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.name} · {w.path}
+                {w.name} ({w.path})
               </option>
             ))}
           </Select>
@@ -109,10 +112,10 @@ function NewMission({ onDone }: { onDone: (id: string | null) => void }) {
             <Input type="number" min={1} max={12} value={concurrency} onChange={(e) => setConcurrency(Number(e.target.value))} />
           </Field>
         </div>
-        <label className="flex items-center gap-2 text-[12px] text-ink-2">
-          <input type="checkbox" checked={autoApprove} onChange={(e) => setAutoApprove(e.target.checked)} /> Start tasks without waiting for me to approve the plan
-        </label>
-        {err && <div className="font-mono text-[11px] text-bad">{err}</div>}
+        <Toggle checked={autoApprove} onChange={setAutoApprove}>
+          Start tasks without waiting for me to approve the plan
+        </Toggle>
+        {err && <div className="text-[12px] text-bad">{err}</div>}
         <Button tone="primary" disabled={!goal.trim()} onClick={() => void start()}>
           Plan mission
         </Button>
@@ -127,7 +130,7 @@ function MissionDetail({ id, onBack, onSelectRun }: { id: string; onBack: () => 
   return (
     <Panel
       className="h-full"
-      title={<span className="truncate">Mission · {m.id.slice(0, 8)}</span>}
+      title={<span className="truncate">Mission <span className="num font-normal text-ink-3">{m.id.slice(0, 8)}</span></span>}
       right={
         <div className="flex gap-1">
           {!['completed', 'failed', 'cancelled'].includes(m.state) && (
@@ -135,58 +138,82 @@ function MissionDetail({ id, onBack, onSelectRun }: { id: string; onBack: () => 
               Cancel
             </Button>
           )}
-          <Button tone="ghost" onClick={onBack}>
-            ←
+          <Button tone="ghost" className="!h-7" onClick={onBack}>
+            All missions
           </Button>
         </div>
       }
     >
       <div className="space-y-4 p-4">
-        <div className="text-[14px] text-ink">{m.goal}</div>
-        <div className="font-mono text-[11px] tracking-[0.12em] uppercase" style={{ color: STATE_COLOR[m.state] }}>
-          {m.state.replaceAll('_', ' ')}
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-[15px] leading-snug font-bold text-ink">{m.goal}</p>
+          <MissionState state={m.state} />
         </div>
-        {m.plan && <div className="text-[12px] leading-relaxed text-ink-2">{m.plan.summary}</div>}
+        {m.plan && <p className="text-[12.5px] leading-relaxed text-ink-2">{m.plan.summary}</p>}
         {m.state === 'awaiting_plan_approval' && (
           <Button tone="primary" onClick={() => void bridge.command('mission.plan.approve', { missionId: id })}>
             Approve plan
           </Button>
         )}
+        {(m.plan?.tasks ?? []).length > 0 && <Legend>Plan</Legend>}
         <div className="space-y-2">
           {(m.plan?.tasks ?? []).map((t) => {
             const st = m.tasks[t.id];
             const rv = m.reviews[t.id];
             return (
-              <div key={t.id} className="rounded-lg border border-white/[0.06] bg-black/30 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12.5px] text-ink">
-                    <span className="font-mono text-ink-3">{t.id}</span> {t.title}
+              <div key={t.id} className="well rounded-[7px] p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-[13px] leading-snug text-ink">
+                    <span className="num mr-1.5 text-[11px] text-ink-3">{t.id}</span>
+                    {t.title}
                   </span>
-                  <span className={cx('font-mono text-[10px] tracking-[0.1em] uppercase', st?.state === 'completed' ? 'text-ok' : st?.state === 'failed' ? 'text-bad' : 'text-ink-2')}>
-                    {st?.state ?? 'pending'}
+                  <span className={cx('shrink-0 text-[11.5px]', st?.state === 'completed' ? 'text-ok' : st?.state === 'failed' ? 'text-bad' : 'text-ink-2')}>
+                    {human(st?.state ?? 'pending')}
                   </span>
                 </div>
-                <div className="mt-1 font-mono text-[10.5px] text-ink-3">
-                  @{t.agent}
-                  {t.dependsOn.length > 0 && ` · after ${t.dependsOn.join(', ')}`}
-                  {rv && ` · review: ${rv.verdict}${rv.issues ? ` (${rv.issues} issues)` : ''}`}
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-ink-3">
+                  <span>
+                    Agent <span className="text-ink-2">{t.agent}</span>
+                  </span>
+                  {t.dependsOn.length > 0 && (
+                    <span>
+                      After <span className="num text-ink-2">{t.dependsOn.join(', ')}</span>
+                    </span>
+                  )}
+                  {rv && (
+                    <span>
+                      Review <span className={rv.verdict === 'approve' ? 'text-ok' : 'text-sodium'}>{rv.verdict}</span>
+                      {rv.issues ? `, ${rv.issues} issues` : ''}
+                    </span>
+                  )}
+                  {st?.runId && (
+                    <button className="ml-auto text-xenon hover:underline" onClick={() => onSelectRun(st.runId as string)}>
+                      Open run
+                    </button>
+                  )}
                 </div>
-                {st?.runId && (
-                  <button className="mt-1 font-mono text-[10.5px] text-xenon hover:underline" onClick={() => onSelectRun(st.runId as string)}>
-                    open run →
-                  </button>
-                )}
               </div>
             );
           })}
         </div>
         {m.tests && (
-          <div className={cx('font-mono text-[11px]', m.tests.passed ? 'text-ok' : 'text-bad')}>
+          <div className={cx('text-[12.5px]', m.tests.passed ? 'text-ok' : 'text-bad')}>
             Tests {m.tests.passed ? 'passed' : 'failed'}: {m.tests.summary}
           </div>
         )}
-        {m.report && <pre className="rounded-md bg-black/40 p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink-2 select-text">{m.report}</pre>}
+        {m.report && <pre className="well rounded-[6px] p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink-2 select-text">{m.report}</pre>}
       </div>
     </Panel>
+  );
+}
+
+function MissionState({ state }: { state: string }) {
+  const c = STATE_COLOR[state] ?? COLORS.textSecondary;
+  const live = ['planning', 'awaiting_plan_approval', 'running', 'merging', 'testing'].includes(state);
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-[11.5px] whitespace-nowrap" style={{ color: c }}>
+      <span className={cx('led', live && 'led-pulse')} style={{ color: c }} />
+      {state === 'awaiting_plan_approval' ? 'Plan ready' : human(state)}
+    </span>
   );
 }

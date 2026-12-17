@@ -36,5 +36,9 @@
   },
   "description": "Null: a 3D control room for your AI coding agents",
   "author": "Atharva",
-  "homepage": "https://github.com/AtharvaK-XD/null"
+  "homepage": "https://github.com/AtharvaK-XD/null",
+  "dependencies": {
+    "@fontsource/b612": "^5.3.1",
+    "@fontsource/b612-mono": "^5.3.1"
+  }
 }

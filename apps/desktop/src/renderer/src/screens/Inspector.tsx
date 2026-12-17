@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { COLORS, fmtDuration, fmtPct, fmtTokens, fmtUsd, isTerminal } from '@null/protocol';
 import { contextPct, subtreeTokens, totalTokens, type RunView, type TimelineItem } from '@null/state';
 import { bridge } from '../bridge';
-import { Bar, Button, Panel, ProviderTag, StateBadge, Stat, Textarea, cx, useNull, useNullShallow } from '../ui';
+import { Bar, Button, Panel, ProviderTag, Segmented, StateBadge, Stat, Textarea, useNull, useNullShallow } from '../ui';
 
 type Tab = 'live' | 'prompt' | 'timeline' | 'process';
 
@@ -28,47 +28,49 @@ export function Inspector({ runId, onClose, onSelect }: { runId: string; onClose
         </span>
       }
       right={
-        <Button tone="ghost" onClick={onClose} aria-label="Close inspector">
-          ✕
+        <Button tone="ghost" className="!h-7 !px-2" onClick={onClose} aria-label="Close inspector" title="Close (Esc)">
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+            <path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
         </Button>
       }
     >
       <div className="space-y-4 p-4">
         <div className="flex items-center justify-between">
           <StateBadge state={r.state} provider={r.provider} />
-          <span className="font-mono text-[11px] text-ink-3">{r.id.slice(0, 8)}</span>
+          <span className="num text-[11px] text-ink-3 select-text" title={r.id}>{r.id.slice(0, 8)}</span>
         </div>
-        <div className="text-[13px] leading-snug text-ink">{r.title}</div>
-        {r.stateReason && <div className="font-mono text-[11px] text-sodium">{r.stateReason}</div>}
+        <p className="text-[14px] leading-snug text-ink">{r.title}</p>
+        {r.stateReason && <div className="text-[12px] text-sodium">{r.stateReason}</div>}
 
         <div className="grid grid-cols-3 gap-3">
           <Stat label="Tokens" value={fmtTokens(totalTokens(r.usage))} sub={r.children.length ? `${fmtTokens(subtree)} with subtree` : undefined} />
-          <Stat label="Tok/s" value={Math.round(r.tps)} sub={r.ttftMs !== null ? `TTFT ${fmtDuration(r.ttftMs)}` : undefined} />
+          <Stat label="Tokens/s" value={Math.round(r.tps)} sub={r.ttftMs !== null ? `TTFT ${fmtDuration(r.ttftMs)}` : undefined} />
           <Stat label="Elapsed" value={fmtDuration(elapsed)} sub={`${r.turns} turns`} />
-          <Stat label="In / Out" value={<span className="text-[14px]">{fmtTokens(r.usage.inputTokens)} / {fmtTokens(r.usage.outputTokens)}</span>} />
-          <Stat label="Cache R / W" value={<span className="text-[14px]">{fmtTokens(r.usage.cacheReadTokens)} / {fmtTokens(r.usage.cacheWriteTokens)}</span>} />
+          <Stat label="In / out" value={<span className="text-[14px]">{fmtTokens(r.usage.inputTokens)} / {fmtTokens(r.usage.outputTokens)}</span>} />
+          <Stat label="Cache read / write" value={<span className="text-[14px]">{fmtTokens(r.usage.cacheReadTokens)} / {fmtTokens(r.usage.cacheWriteTokens)}</span>} />
           <Stat label="Cost" value={<span className="text-[14px]">{r.costBasis === 'none' ? '—' : fmtUsd(r.costUsd)}</span>} sub={r.costBasis} />
         </div>
 
         <div className="space-y-1">
           <div className="flex justify-between">
             <span className="label">Context</span>
-            <span className="font-mono text-[11px] text-ink-2">
-              {fmtTokens(r.context.used)} / {r.context.window ? fmtTokens(r.context.window) : '?'} · {fmtPct(ctx)}
+            <span className="num text-[11px] text-ink-2">
+              {fmtTokens(r.context.used)} of {r.context.window ? fmtTokens(r.context.window) : '?'}, {fmtPct(ctx)}
             </span>
           </div>
           <Bar value={ctx ?? 0} color={ctx && ctx > 0.9 ? COLORS.red : ctx && ctx > 0.7 ? COLORS.sodium : '#E8B04A'} />
         </div>
 
-        <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-ink-2">
+        <div className="grid grid-cols-2 gap-3 text-[12px] text-ink">
           <div>
             <span className="label block">Model</span>
-            {r.modelReported ?? r.modelRequested}
+            <span className="num text-[12px]">{r.modelReported ?? r.modelRequested}</span>
             {r.modelReported && r.modelReported !== r.modelRequested && <span className="text-ink-3"> (asked {r.modelRequested})</span>}
           </div>
           <div>
             <span className="label block">Tools</span>
-            {r.toolCalls} calls · {r.toolErrors} errors
+            <span className="num">{r.toolCalls}</span> calls, <span className={r.toolErrors ? 'num text-bad' : 'num'}>{r.toolErrors}</span> errors
           </div>
         </div>
 
@@ -76,42 +78,45 @@ export function Inspector({ runId, onClose, onSelect }: { runId: string; onClose
           <div className="space-y-1">
             <span className="label">Hierarchy</span>
             {parent && (
-              <button className="block font-mono text-[11px] text-ink-2 hover:text-xenon" onClick={() => onSelect(parent.id)}>
-                ↑ {parent.agentName}
+              <button className="block text-[12.5px] text-ink-2 hover:text-xenon" onClick={() => onSelect(parent.id)}>
+                <span className="text-ink-3">Parent</span> {parent.agentName}
               </button>
             )}
             {children.map((c) => (
-              <button key={c.id} className="flex w-full items-center justify-between font-mono text-[11px] text-ink-2 hover:text-xenon" onClick={() => onSelect(c.id)}>
-                <span>↳ {c.agentName}</span>
+              <button key={c.id} className="flex w-full items-center justify-between rounded-[4px] py-0.5 text-[12.5px] text-ink-2 hover:text-xenon" onClick={() => onSelect(c.id)}>
+                <span><span className="text-ink-3">Sub-agent</span> {c.agentName}</span>
                 <StateBadge state={c.state} provider={c.provider} />
               </button>
             ))}
           </div>
         )}
 
-        <div className="flex gap-1 border-b border-white/[0.06]">
-          {(['live', 'prompt', 'timeline', 'process'] as Tab[]).map((t) => (
-            <button key={t} onClick={() => setTab(t)} className={cx('px-2.5 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase', tab === t ? 'border-b border-xenon text-xenon' : 'text-ink-3 hover:text-ink')}>
-              {t}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            ['live', 'Live output'],
+            ['prompt', 'Prompt'],
+            ['timeline', 'Timeline'],
+            ['process', 'Process'],
+          ]}
+        />
 
         {tab === 'live' && (
           <div className="space-y-2">
             {r.progress && (
               <div className="space-y-1">
-                <div className="font-mono text-[11px] text-ink-2">{r.progress.message}</div>
+                <div className="text-[12px] text-ink-2">{r.progress.message}</div>
                 {r.progress.percent !== undefined && <Bar value={r.progress.percent / 100} />}
               </div>
             )}
-            <pre className="max-h-72 overflow-auto rounded-md bg-black/40 p-3 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap text-ink select-text">
+            <pre className="well max-h-72 overflow-auto rounded-[6px] p-3 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap text-ink select-text">
               {r.final ?? (r.textTail || '…')}
             </pre>
-            {r.error && <div className="rounded-md border border-bad/30 bg-bad/10 p-2 font-mono text-[11px] text-bad">{r.error.code}: {r.error.message}</div>}
+            {r.error && <div className="rounded-[6px] border border-bad/30 bg-bad/10 p-2.5 text-[12px] text-bad">{r.error.code}: {r.error.message}</div>}
             {!isTerminal(r.state) && (
               <div className="space-y-2">
-                <Textarea rows={2} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Send a follow-up message to this agent…" />
+                <Textarea rows={2} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Tell this agent something while it works" />
                 <div className="flex gap-2">
                   <Button
                     disabled={!msg.trim()}
@@ -134,14 +139,14 @@ export function Inspector({ runId, onClose, onSelect }: { runId: string; onClose
 
         {tab === 'prompt' && (
           <div className="space-y-3">
-            {(r.init?.promptParts ?? []).length === 0 && <div className="text-[12px] text-ink-3">The prompt is shown once the run has started.</div>}
+            {(r.init?.promptParts ?? []).length === 0 && <div className="text-[12.5px] text-ink-3">The assembled prompt appears here once the run starts.</div>}
             {(r.init?.promptParts ?? []).map((p, i) => (
               <div key={i} className="space-y-1">
                 <div className="flex justify-between">
                   <span className="label">{p.source}</span>
-                  <span className="font-mono text-[10px] text-ink-3">~{fmtTokens(p.approxTokens)} tok</span>
+                  <span className="num text-[11px] text-ink-3">about {fmtTokens(p.approxTokens)} tokens</span>
                 </div>
-                <pre className="max-h-56 overflow-auto rounded-md bg-black/40 p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink-2 select-text">{p.text}</pre>
+                <pre className="well max-h-56 overflow-auto rounded-[6px] p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink-2 select-text">{p.text}</pre>
               </div>
             ))}
           </div>
@@ -160,7 +165,7 @@ export function Inspector({ runId, onClose, onSelect }: { runId: string; onClose
         )}
 
         {tab === 'process' && (
-          <div className="space-y-3 font-mono text-[11px] text-ink-2">
+          <div className="space-y-3 text-[12px] text-ink-2">
             <KV k="CLI version" v={r.init?.cliVersion ?? '—'} />
             <KV k="Session" v={r.init?.sessionId ?? '—'} />
             <KV k="Permission mode" v={r.init?.permissionMode ?? '—'} />
@@ -168,15 +173,15 @@ export function Inspector({ runId, onClose, onSelect }: { runId: string; onClose
             <KV k="MCP servers" v={(r.init?.mcpServers ?? []).map((m) => `${m.name} (${m.status})`).join(', ') || '—'} />
             <KV k="Tools" v={(r.init?.tools ?? []).join(', ') || '—'} />
             <div>
-              <span className="label block">argv (secrets redacted)</span>
-              <pre className="mt-1 overflow-auto rounded-md bg-black/40 p-2.5 whitespace-pre-wrap select-text">{(r.init?.argv ?? []).join(' ') || '—'}</pre>
+              <span className="label block">Command line, secrets redacted</span>
+              <pre className="well num mt-1 overflow-auto rounded-[6px] p-2.5 text-[11px] whitespace-pre-wrap select-text">{(r.init?.argv ?? []).join(' ') || '—'}</pre>
             </div>
             {r.files.length > 0 && (
               <div>
                 <span className="label block">Files changed</span>
                 {r.files.map((f) => (
                   <div key={f.path} className="flex justify-between">
-                    <span className="truncate">{f.path}</span>
+                    <span className="num truncate text-[11px]">{f.path}</span>
                     <span>
                       <span className="text-ok">+{f.added}</span> <span className="text-bad">−{f.removed}</span>
                     </span>
@@ -195,7 +200,7 @@ function KV({ k, v }: { k: string; v: string }) {
   return (
     <div>
       <span className="label block">{k}</span>
-      <span className="break-all select-text">{v}</span>
+      <span className="num text-[11.5px] break-all text-ink select-text">{v}</span>
     </div>
   );
 }
@@ -245,7 +250,7 @@ function TimelineRow({ t }: { t: TimelineItem }) {
       break;
   }
   return (
-    <div className="flex gap-2 font-mono text-[10.5px] leading-snug">
+    <div className="flex gap-2.5 border-b border-white/[0.03] pb-1.5 font-mono text-[11px] leading-snug">
       <span className="shrink-0 text-ink-3">{time}</span>
       <span className="break-words select-text" style={{ color }}>
         {body}

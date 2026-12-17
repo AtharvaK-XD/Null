@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { NULL_TOOLS, PROVIDER_META, slugify, type AgentDefinition, type AgentDraft, type ProviderId } from '@null/protocol';
 import { bridge } from '../bridge';
-import { Button, Empty, Field, Input, Panel, ProviderTag, Select, Textarea, cx, run, useNullShallow } from '../ui';
+import { Button, Empty, Field, Input, Legend, Panel, ProviderTag, Select, Textarea, cx, human, run, useNullShallow } from '../ui';
 
 const PROVIDERS: ProviderId[] = ['claude-code', 'gemini-cli', 'antigravity', 'sim'];
 const TOOL_GROUPS = ['@read', '@write', '@shell', '@web'];
+const PERM: Record<string, string> = { ask: 'Asks first', auto_edit: 'Auto-edit', read_only: 'Read-only', plan: 'Plan only' };
 
 /** The Forge: list, create and edit agents and their sub-agent rosters (master prompt §27.5). */
 export function Agents() {
@@ -16,27 +17,27 @@ export function Agents() {
   return (
     <Panel
       className="h-full"
-      title="Forge · Agents"
+      title="Forge"
       right={
         <Button tone="primary" onClick={() => setEditing('new')}>
           New agent
         </Button>
       }
     >
-      {agents.length === 0 && <Empty>No agents yet.</Empty>}
+      {agents.length === 0 && <Empty>No agents yet. Forge one to give a CLI a role, a prompt, tool limits and a sub-agent roster.</Empty>}
       {agents.map((a) => (
-        <button key={a.id} onClick={() => setEditing(a)} className="block w-full border-b border-white/[0.04] px-4 py-3 text-left hover:bg-white/[0.04]">
+        <button key={a.id} onClick={() => setEditing(a)} className="block w-full border-b border-black px-4 py-3 text-left shadow-[0_1px_0_rgba(255,248,236,0.03)] transition-colors hover:bg-white/[0.03]">
           <div className="flex items-center gap-2">
-            <span className="text-[13px] text-ink">{a.name}</span>
+            <span className="text-[13.5px] font-bold text-ink">{a.name}</span>
             <ProviderTag provider={a.provider} />
-            <span className="font-mono text-[10.5px] text-ink-3">{a.model}</span>
-            <span className="ml-auto font-mono text-[10px] text-ink-3">v{a.version}</span>
+            <span className="num truncate text-[11px] text-ink-3">{a.model}</span>
+            <span className="num ml-auto shrink-0 text-[11px] text-ink-3">v{a.version}</span>
           </div>
-          <div className="mt-0.5 line-clamp-2 text-[12px] text-ink-2">{a.description}</div>
-          <div className="mt-1 flex flex-wrap gap-1">
-            <Chip>{a.permissions.mode}</Chip>
+          {a.description && <div className="mt-1 line-clamp-2 text-[12px] leading-snug text-ink-2">{a.description}</div>}
+          <div className="mt-2 flex flex-wrap gap-1">
+            <Chip>{PERM[a.permissions.mode] ?? human(a.permissions.mode)}</Chip>
             {a.subagents.roster.length > 0 && <Chip>{a.subagents.roster.length} sub-agents</Chip>}
-            {a.outputContract.kind === 'json' && <Chip>json contract</Chip>}
+            {a.outputContract.kind === 'json' && <Chip>JSON output</Chip>}
             {a.tags.map((t) => (
               <Chip key={t}>{t}</Chip>
             ))}
@@ -48,7 +49,7 @@ export function Agents() {
 }
 
 function Chip({ children }: { children: React.ReactNode }) {
-  return <span className="rounded bg-white/[0.06] px-1.5 py-px font-mono text-[9.5px] tracking-[0.08em] text-ink-2 uppercase">{children}</span>;
+  return <span className="rounded-[4px] border border-white/[0.07] bg-black/30 px-1.5 py-px text-[11px] text-ink-2">{children}</span>;
 }
 
 function toDraft(a: AgentDefinition | null): AgentDraft {
@@ -99,10 +100,10 @@ function Forge({ agent, all, onDone }: { agent: AgentDefinition | null; all: Age
   return (
     <Panel
       className="h-full"
-      title={agent ? `Forge · ${agent.name} v${agent.version}` : 'Forge · New agent'}
+      title={agent ? (<span>{agent.name} <span className="num font-normal text-ink-3">v{agent.version}</span></span>) : 'New agent'}
       right={
-        <Button tone="ghost" onClick={onDone}>
-          ✕
+        <Button tone="ghost" className="!h-7" onClick={onDone}>
+          All agents
         </Button>
       }
     >
@@ -116,7 +117,7 @@ function Forge({ agent, all, onDone }: { agent: AgentDefinition | null; all: Age
             />
           </Field>
           <Field label="Slug" hint="Used by @mentions and mission plans">
-            <Input value={d.slug} onChange={(e) => set('slug', e.target.value)} />
+            <Input className="num !text-[12px]" value={d.slug} onChange={(e) => set('slug', e.target.value)} />
           </Field>
         </div>
         <Field label="Description">
@@ -132,7 +133,7 @@ function Forge({ agent, all, onDone }: { agent: AgentDefinition | null; all: Age
               ))}
             </Select>
           </Field>
-          <Field label="Model" hint={models.length ? `Known: ${models.slice(0, 4).join(', ')}` : 'Any id your CLI accepts'}>
+          <Field label="Model" hint={models.length ? `Known: ${models.slice(0, 4).join(', ')}` : 'Any model id your CLI accepts'}>
             <Input value={d.model} list="models" onChange={(e) => set('model', e.target.value)} />
             <datalist id="models">
               {models.map((m) => (
@@ -146,30 +147,30 @@ function Forge({ agent, all, onDone }: { agent: AgentDefinition | null; all: Age
         </Field>
 
         <div className="space-y-1.5">
-          <span className="label">Native tools</span>
+          <Legend>Native tools</Legend>
           <div className="flex flex-wrap gap-1.5">
             {TOOL_GROUPS.map((g) => (
-              <Toggle key={g} on={d.tools.allow.includes(g)} onClick={() => set('tools', { ...d.tools, allow: d.tools.allow.includes(g) ? d.tools.allow.filter((x) => x !== g) : [...d.tools.allow, g] })}>
+              <Latch key={g} on={d.tools.allow.includes(g)} onClick={() => set('tools', { ...d.tools, allow: d.tools.allow.includes(g) ? d.tools.allow.filter((x) => x !== g) : [...d.tools.allow, g] })}>
                 {g}
-              </Toggle>
+              </Latch>
             ))}
           </div>
-          <span className="label block pt-1">Null tools</span>
+          <Legend className="pt-2">Null tools</Legend>
           <div className="flex flex-wrap gap-1.5">
             {NULL_TOOLS.map((t) => (
-              <Toggle
+              <Latch
                 key={t}
                 on={d.tools.nullTools.includes(t)}
                 onClick={() => set('tools', { ...d.tools, nullTools: d.tools.nullTools.includes(t) ? d.tools.nullTools.filter((x) => x !== t) : [...d.tools.nullTools, t] })}
               >
                 {t}
-              </Toggle>
+              </Latch>
             ))}
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Permission mode" hint="Ask = every write/shell needs approval">
+          <Field label="Permission mode" hint="Ask means every write and shell command waits for you">
             <Select value={d.permissions.mode} onChange={(e) => set('permissions', { ...d.permissions, mode: e.target.value as AgentDraft['permissions']['mode'] })}>
               <option value="ask">Ask</option>
               <option value="auto_edit">Auto-edit (still asks for shell)</option>
@@ -191,7 +192,7 @@ function Forge({ agent, all, onDone }: { agent: AgentDefinition | null; all: Age
             <Input
               type="number"
               min={1}
-              placeholder="none"
+              placeholder="No limit"
               value={d.limits.maxTokens ?? ''}
               onChange={(e) => set('limits', { ...d.limits, maxTokens: e.target.value ? Number(e.target.value) : undefined })}
             />
@@ -199,11 +200,11 @@ function Forge({ agent, all, onDone }: { agent: AgentDefinition | null; all: Age
         </div>
 
         <div className="space-y-1.5">
-          <span className="label">Sub-agent roster</span>
-          <div className="text-[11px] text-ink-3">Agents this one may delegate to through the Null delegate tool.</div>
+          <Legend>Sub-agent roster</Legend>
+          <p className="text-[11.5px] text-ink-3">Agents this one may hand work to through the Null delegate tool.</p>
           <div className="flex flex-wrap gap-1.5">
             {others.map((o) => (
-              <Toggle
+              <Latch
                 key={o.id}
                 on={d.subagents.roster.includes(o.id)}
                 onClick={() =>
@@ -214,7 +215,7 @@ function Forge({ agent, all, onDone }: { agent: AgentDefinition | null; all: Age
                 }
               >
                 {o.name}
-              </Toggle>
+              </Latch>
             ))}
           </div>
           <div className="grid grid-cols-2 gap-3 pt-1">
@@ -227,7 +228,7 @@ function Forge({ agent, all, onDone }: { agent: AgentDefinition | null; all: Age
           </div>
         </div>
 
-        {err && <div className="font-mono text-[11px] text-bad">{err}</div>}
+        {err && <div className="text-[12px] text-bad">{err}</div>}
         <div className="flex gap-2">
           <Button tone="primary" disabled={busy} onClick={() => void save()}>
             {agent ? 'Save new version' : 'Forge agent'}
@@ -248,14 +249,17 @@ function Forge({ agent, all, onDone }: { agent: AgentDefinition | null; all: Age
   );
 }
 
-function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+function Latch({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={cx('rounded border px-2 py-0.5 font-mono text-[10.5px]', on ? 'border-xenon/60 bg-xenon/10 text-xenon' : 'border-white/10 text-ink-3 hover:text-ink')}
+      aria-pressed={on}
+      data-down={on}
+      className={cx('key flex h-7 items-center gap-1.5 rounded-[5px] px-2 text-[11.5px]', on ? 'text-xenon' : 'text-ink-3 hover:text-ink-2')}
     >
-      {children}
+      <span className={cx('led !h-[5px] !w-[5px]', !on && 'led-off')} style={{ color: '#f4f1ea' }} />
+      <span className={/^[@a-z_]+$/.test(String(children)) ? 'num text-[11px]' : undefined}>{children}</span>
     </button>
   );
 }
