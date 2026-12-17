@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { Button, Card, Field, Label, Mono } from '../components/ui';
+import { Button, Card, Dot, Field, Label, Mono } from '../components/ui';
 import { abortPairing, pair, useSession } from '../lib/session';
 import { T } from '../theme';
 
@@ -37,11 +37,18 @@ export function Pair() {
     return (
       <View style={st.center}>
         <Label>{reached ? 'Compare with your desktop' : 'Reaching your desktop'}</Label>
-        <Text style={[st.sas, !reached && { opacity: 0.25 }]} accessibilityLabel={`Code ${sas?.split('').join(' ') ?? ''}`}>
-          {sas ?? '······'}
-        </Text>
+        {/* The code on split-flap tiles, like the board in the vault */}
+        <View style={[st.flaps, !reached && { opacity: 0.25 }]} accessible accessibilityLabel={`Code ${sas?.split('').join(' ') ?? 'not ready'}`}>
+          {(sas ?? '      ').split('').map((ch, i) => (
+            <View key={i} style={[st.flap, i === 3 && { marginLeft: 10 }]}>
+              <View style={st.flapTop} />
+              <Text style={st.flapText}>{ch.trim() || '·'}</Text>
+              <View style={st.flapSplit} />
+            </View>
+          ))}
+        </View>
         <View style={st.status}>
-          <View style={[st.dot, { backgroundColor: reached ? T.ok : pairLink === 'offline' ? T.bad : T.sodium }]} />
+          <Dot color={reached ? T.ok : pairLink === 'offline' ? T.bad : T.sodium} size={8} pulse={!reached} />
           <Text style={st.statusText}>
             {reached ? 'Connected to the relay' : pairLink === 'offline' ? "Can't reach the relay. Retrying…" : 'Connecting to the relay…'}
           </Text>
@@ -127,9 +134,24 @@ const st = StyleSheet.create({
   tag: { color: T.ink2, fontSize: 14, marginTop: -8, marginBottom: 8 },
   copy: { color: T.ink2, fontSize: 13.5, lineHeight: 20, marginTop: 14 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  flaps: { flexDirection: 'row', gap: 5, marginVertical: 20 },
+  flap: {
+    width: 40,
+    height: 56,
+    borderRadius: 6,
+    backgroundColor: '#121211',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.9)',
+    borderTopColor: 'rgba(255,248,236,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    boxShadow: '0 6px 12px -4px rgba(0,0,0,0.9)',
+  },
+  flapTop: { position: 'absolute', left: 0, right: 0, top: 0, height: '50%', backgroundColor: 'rgba(255,248,236,0.035)' },
+  flapText: { color: T.xenon, fontFamily: T.mono, fontSize: 32, fontWeight: '600' },
+  flapSplit: { position: 'absolute', left: 0, right: 0, top: '50%', height: 1.5, marginTop: -0.75, backgroundColor: '#000' },
   statusText: { color: T.ink, fontSize: 14 },
-  sas: { color: T.xenon, fontFamily: T.mono, fontSize: 46, letterSpacing: 12, marginVertical: 18 },
   camera: { height: 260, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' },
   reticle: { position: 'absolute', left: '20%', right: '20%', top: '15%', bottom: '15%', borderWidth: 2, borderColor: 'rgba(244,241,234,0.7)', borderRadius: 14 },
   error: { color: T.bad, fontSize: 13, lineHeight: 19 },

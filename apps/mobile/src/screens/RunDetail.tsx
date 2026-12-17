@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { fmtPct, fmtTokens, fmtUsd, isTerminal } from '@null/protocol';
+import { fmtPct, fmtTokens, fmtUsd, isTerminal, resolveStateColor } from '@null/protocol';
 import { contextPct, totalTokens, type TimelineItem } from '@null/state';
-import { Bar, Button, Card, Field, Label, Mono, ProviderTag, StateBadge, Stat } from '../components/ui';
+import { Bar, Button, Card, Field, Label, Mono, ProviderTag, StateBadge, Stat, Well, tick } from '../components/ui';
 import { command, useNull, useNullShallow } from '../lib/hooks';
 import { T } from '../theme';
 
@@ -89,7 +89,7 @@ export function RunDetail({ runId, onClose, onOpen }: { runId: string; onClose: 
           </Mono>
         </View>
 
-        <Card style={{ gap: 12 }}>
+        <Card accent={resolveStateColor(r.state, r.provider)} style={{ gap: 12, paddingLeft: 16 }}>
           <View style={{ flexDirection: 'row' }}>
             <Stat label="Tokens" value={fmtTokens(totalTokens(r.usage))} />
             <Stat label="Cost" value={fmtUsd(r.costUsd)} />
@@ -110,7 +110,14 @@ export function RunDetail({ runId, onClose, onOpen }: { runId: string; onClose: 
           <View style={{ gap: 6 }}>
             <Label>Sub-agents</Label>
             {children.map((c) => (
-              <Pressable key={c.id} onPress={() => onOpen(c.id)} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
+              <Pressable
+                key={c.id}
+                onPress={() => {
+                  tick();
+                  onOpen(c.id);
+                }}
+                style={({ pressed }) => [st.subRow, pressed && { opacity: 0.7 }]}
+              >
                 <Text style={{ color: T.ink, flex: 1 }} numberOfLines={1}>
                   {c.agentName} <Text style={{ color: T.ink3 }}>· {fmtTokens(totalTokens(c.usage))}</Text>
                 </Text>
@@ -121,7 +128,7 @@ export function RunDetail({ runId, onClose, onOpen }: { runId: string; onClose: 
         )}
 
         {r.init && (
-          <View style={{ gap: 4 }}>
+          <Well style={{ gap: 4 }}>
             <Label>Prompt & tools</Label>
             {r.init.promptParts.map((p, i) => (
               <Mono key={i} numberOfLines={3}>
@@ -129,7 +136,7 @@ export function RunDetail({ runId, onClose, onOpen }: { runId: string; onClose: 
               </Mono>
             ))}
             <Mono numberOfLines={2}>tools: {r.init.tools.join(', ') || '—'}</Mono>
-          </View>
+          </Well>
         )}
 
         <View style={{ gap: 8 }}>
@@ -195,5 +202,6 @@ export function RunDetail({ runId, onClose, onOpen }: { runId: string; onClose: 
 const st = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 8, paddingRight: 16 },
   assistant: { color: T.ink, fontSize: 14, lineHeight: 21 },
-  composer: { flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, borderColor: T.line, backgroundColor: T.panel },
+  composer: { flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, borderColor: T.edgeTop, backgroundColor: T.panel, boxShadow: '0 -10px 24px -10px rgba(0,0,0,0.9)' },
+  subRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: T.panel, borderWidth: 1, borderColor: T.edgeSide, borderTopColor: T.edgeTop },
 });

@@ -70,7 +70,21 @@ export function Launch({ onStarted }: { onStarted: (runId: string | null) => voi
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {[{ id: null as string | null, name: 'Scratch' }, ...workspaces].map((w) => (
               <Pressable key={w.id ?? 'none'} onPress={() => setWsId(w.id)}>
-                <Text style={{ color: wsId === w.id ? T.xenon : T.ink2, fontFamily: T.mono, fontSize: 12, borderWidth: 1, borderColor: wsId === w.id ? T.xenon : T.line, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
+                <Text
+                  style={{
+                    color: wsId === w.id ? T.ink : T.ink2,
+                    fontFamily: T.mono,
+                    fontSize: 12,
+                    borderWidth: 1,
+                    borderColor: wsId === w.id ? 'rgba(255,248,236,0.12)' : T.edgeSide,
+                    borderTopColor: wsId === w.id ? 'rgba(255,248,236,0.3)' : T.edgeTop,
+                    backgroundColor: wsId === w.id ? '#23221F' : T.panel,
+                    borderRadius: 9,
+                    paddingHorizontal: 11,
+                    paddingVertical: 7,
+                    overflow: 'hidden',
+                  }}
+                >
                   {w.name}
                 </Text>
               </Pressable>

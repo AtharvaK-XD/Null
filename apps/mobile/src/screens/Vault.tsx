@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { COLORS, fmtTokens, fmtUsd } from '@null/protocol';
+import { COLORS, fmtTokens, resolveStateColor } from '@null/protocol';
 import { liveRuns, pendingApprovals, systemThroughput, type NullState } from '@null/state';
 import VaultDom from '../dom/VaultDom';
-import { Label, Mono, Stat, StateBadge } from '../components/ui';
+import { Card, Dot, Fade, Label, Mono, Segmented, StatStrip, StateBadge, tick } from '../components/ui';
 import { useNull, useNullShallow } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { T } from '../theme';
@@ -59,55 +59,72 @@ export function Vault({ onOpenRun, onOpenApprovals }: { onOpenRun: (id: string) 
         {scene && <VaultDom state={scene} shot={shot} quality="medium" onSelectRun={async (id) => {
           if (id) onOpenRun(id);
         }} dom={{ scrollEnabled: false, style: { flex: 1, backgroundColor: COLORS.void } }} />}
-        <View style={st.shots}>
-          {SHOTS.map((s) => (
-            <Pressable key={s} onPress={() => setShot(s)} style={[st.shot, shot === s && st.shotOn]}>
-              <Text style={[st.shotText, shot === s && { color: T.xenon }]}>{s}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <Fade height={70} />
+        <Segmented value={shot} options={SHOTS} onChange={setShot} style={st.shots} />
         {sim && <Text style={st.sim}>SIMULATED DATA</Text>}
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Stat label="Live" value={live.length} />
-          <Stat label="Tok/s" value={Math.round(tps)} />
-          <Stat label="Tokens" value={fmtTokens(tokens)} />
-          <Stat label="API cost" value={fmtUsd(cost)} />
-        </View>
+        <StatStrip
+          items={[
+            { label: 'Live', value: live.length },
+            { label: 'Tok/s', value: Math.round(tps) },
+            { label: 'Tokens', value: fmtTokens(tokens) },
+            { label: 'API cost', value: cost > 0 && cost < 0.01 ? '<$0.01' : `$${cost.toFixed(2)}` },
+          ]}
+        />
         {approvals > 0 && (
-          <Pressable onPress={onOpenApprovals} style={st.approvals}>
-            <Text style={{ color: T.sodium, fontFamily: T.mono, fontSize: 12, letterSpacing: 1.2 }}>
-              {approvals} APPROVAL{approvals > 1 ? 'S' : ''} WAITING →
+          <Pressable
+            onPress={() => {
+              tick();
+              onOpenApprovals();
+            }}
+            style={({ pressed }) => [st.approvals, pressed && { opacity: 0.8 }]}
+          >
+            <Dot color={T.sodium} size={8} pulse />
+            <Text style={st.approvalsText}>
+              {approvals} approval{approvals > 1 ? 's' : ''} waiting
             </Text>
+            <Text style={[st.approvalsText, { color: `${T.sodium}aa` }]}>Review ›</Text>
           </Pressable>
         )}
-        <Label>Live agents</Label>
-        {live.length === 0 && <Mono>No agents running.</Mono>}
-        {live.slice(0, 8).map((r) => (
-          <Pressable key={r.id} onPress={() => onOpenRun(r.id)} style={st.liveRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: T.ink, fontSize: 14 }} numberOfLines={1}>
-                {r.agentName} <Text style={{ color: T.ink3 }}>· {r.title}</Text>
-              </Text>
-              <Mono numberOfLines={1}>{r.progress?.message ?? r.modelReported ?? r.modelRequested}</Mono>
-            </View>
-            <StateBadge state={r.state} provider={r.provider} />
-          </Pressable>
-        ))}
+        <Label style={{ marginTop: 4 }}>Live agents</Label>
+        {live.length === 0 && <Mono>No agents running. Start one from the Launch tab.</Mono>}
+        <View style={{ gap: 8 }}>
+          {live.slice(0, 8).map((r) => (
+            <Card key={r.id} accent={resolveStateColor(r.state, r.provider)} onPress={() => onOpenRun(r.id)} style={st.liveRow}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={{ color: T.ink, fontSize: 14.5 }} numberOfLines={1}>
+                  {r.agentName} <Text style={{ color: T.ink3 }}>· {r.title}</Text>
+                </Text>
+                <Mono numberOfLines={1}>{r.progress?.message ?? r.modelReported ?? r.modelRequested}</Mono>
+              </View>
+              <StateBadge state={r.state} provider={r.provider} />
+            </Card>
+          ))}
+        </View>
       </ScrollView>
     </View>
   );
 }
 
 const st = StyleSheet.create({
-  scene: { height: 360, position: 'relative', overflow: 'hidden', backgroundColor: COLORS.void, borderBottomWidth: 1, borderColor: T.line },
-  shots: { position: 'absolute', bottom: 10, left: 10, flexDirection: 'row', gap: 6 },
-  shot: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, backgroundColor: 'rgba(0,0,0,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
-  shotOn: { borderColor: 'rgba(244,241,234,0.5)' },
-  shotText: { color: T.ink2, fontFamily: T.mono, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase' },
+  scene: { height: 380, position: 'relative', overflow: 'hidden', backgroundColor: COLORS.void },
+  shots: { position: 'absolute', bottom: 12, alignSelf: 'center' },
   sim: { position: 'absolute', top: 10, right: 10, color: COLORS.sim, fontFamily: T.mono, fontSize: 9.5, letterSpacing: 1.4, borderWidth: 1, borderColor: `${COLORS.sim}66`, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  approvals: { borderWidth: 1, borderColor: `${T.sodium}66`, backgroundColor: `${T.sodium}12`, padding: 12, borderRadius: 12 },
-  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderColor: T.line },
+  approvals: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: `${T.sodium}44`,
+    borderTopColor: `${T.sodium}88`,
+    backgroundColor: '#160f08',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: 13,
+    boxShadow: `0 0 24px -6px ${T.sodium}55, 0 10px 24px -12px rgba(0,0,0,0.9)`,
+  },
+  approvalsText: { color: T.sodium, fontFamily: T.mono, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', flex: 1 },
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingLeft: 16 },
 });

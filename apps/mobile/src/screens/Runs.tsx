@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
-import { fmtDuration, fmtTokens, fmtUsd, isTerminal } from '@null/protocol';
+import { FlatList, Text, View } from 'react-native';
+import { fmtDuration, fmtTokens, fmtUsd, isTerminal, resolveStateColor } from '@null/protocol';
 import { totalTokens } from '@null/state';
-import { Empty, Header, Mono, ProviderTag, StateBadge, s as ui } from '../components/ui';
+import { Card, Empty, Header, Mono, ProviderTag, Segmented, StateBadge } from '../components/ui';
 import { useNullShallow } from '../lib/hooks';
 import { T } from '../theme';
 
@@ -25,22 +25,16 @@ export function Runs({ onOpen }: { onOpen: (id: string) => void }) {
       <Header
         title="Runs"
         right={
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {(['live', 'all'] as const).map((f) => (
-              <Pressable key={f} onPress={() => setFilter(f)}>
-                <Text style={[ui.label, filter === f && { color: T.xenon }]}>{f}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <Segmented value={filter} options={['live', 'all'] as const} onChange={setFilter} />
         }
       />
       <FlatList
         data={list}
         keyExtractor={(r) => r.id}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 9 }}
         ListEmptyComponent={<Empty>{filter === 'live' ? 'Nothing running. Launch an agent from the Launch tab.' : 'No runs yet.'}</Empty>}
         renderItem={({ item: r }) => (
-          <Pressable onPress={() => onOpen(r.id)} style={({ pressed }) => [{ paddingVertical: 12, borderBottomWidth: 1, borderColor: T.line, gap: 5 }, pressed && { opacity: 0.6 }]}>
+          <Card accent={isTerminal(r.state) ? undefined : resolveStateColor(r.state, r.provider)} onPress={() => onOpen(r.id)} style={{ gap: 6, paddingLeft: 16, opacity: isTerminal(r.state) ? 0.78 : 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <ProviderTag provider={r.provider} />
               <Text style={{ color: T.ink, fontSize: 15, flex: 1 }} numberOfLines={1}>
@@ -54,7 +48,7 @@ export function Runs({ onOpen }: { onOpen: (id: string) => void }) {
             <Mono>
               {fmtTokens(totalTokens(r.usage))} tok · {fmtUsd(r.costUsd)} · {r.children.length} sub · {fmtDuration((r.endedAt ? Date.parse(r.endedAt) : now) - Date.parse(r.startedAt ?? r.queuedAt))}
             </Mono>
-          </Pressable>
+          </Card>
         )}
       />
     </View>

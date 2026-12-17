@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { pendingApprovals } from '@null/state';
-import { Dot } from './components/ui';
+import { Dot, tick } from './components/ui';
 import { useNull } from './lib/hooks';
 import { boot, useSession } from './lib/session';
 import { Approvals } from './screens/Approvals';
@@ -44,8 +44,8 @@ function Shell() {
     <View style={{ flex: 1 }}>
       <View style={st.bar}>
         <Text style={st.brand}>NULL</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Dot color={LINK_COLOR[link]} size={6} />
+        <View style={st.linkPill} accessibilityLabel={`Desktop link ${link}`}>
+          <Dot color={LINK_COLOR[link]} size={6} pulse={link === 'connecting'} />
           <Text style={st.link}>{link}</Text>
         </View>
       </View>
@@ -64,23 +64,29 @@ function Shell() {
         )}
       </View>
       <View style={st.tabs}>
-        {TABS.map((t) => (
-          <Pressable
-            key={t.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === t.id }}
-            onPress={() => {
-              setStack([]);
-              setTab(t.id);
-            }}
-            style={st.tab}
-          >
-            <Text style={[st.tabText, tab === t.id && !top && { color: T.xenon }]}>
-              {t.label}
-              {t.id === 'approvals' && approvals > 0 && <Text style={st.badge}> {approvals}</Text>}
-            </Text>
-          </Pressable>
-        ))}
+        {TABS.map((t) => {
+          const on = tab === t.id && !top;
+          return (
+            <Pressable
+              key={t.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              onPress={() => {
+                if (!on) tick();
+                setStack([]);
+                setTab(t.id);
+              }}
+              style={st.tab}
+            >
+              {/* Indicator lamp above the active tab */}
+              <View style={[st.lamp, on && st.lampOn]} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={[st.tabText, on && { color: T.ink }]}>{t.label}</Text>
+                {t.id === 'approvals' && approvals > 0 && <Text style={st.badge}>{approvals}</Text>}
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -103,10 +109,43 @@ export function App() {
 
 const st = StyleSheet.create({
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 10 },
-  brand: { color: T.xenon, fontSize: 15, letterSpacing: 7, fontWeight: '300' },
-  link: { color: T.ink2, fontFamily: T.mono, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase' },
-  tabs: { flexDirection: 'row', borderTopWidth: 1, borderColor: T.line, backgroundColor: '#08090A' },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 12 },
-  tabText: { color: T.ink3, fontFamily: T.mono, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase' },
-  badge: { color: T.sodium, fontWeight: '700' },
+  brand: { color: T.xenon, fontSize: 15, letterSpacing: 7, fontWeight: '300', textShadowColor: 'rgba(244,241,234,0.35)', textShadowRadius: 8 },
+  linkPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    backgroundColor: T.panel,
+    borderWidth: 1,
+    borderColor: T.edgeSide,
+    borderTopColor: T.edgeTop,
+    borderBottomColor: T.edgeBottom,
+  },
+  link: { color: T.ink2, fontFamily: T.mono, fontSize: 9.5, letterSpacing: 1.3, textTransform: 'uppercase' },
+  tabs: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderColor: T.edgeTop,
+    backgroundColor: '#0B0B0A',
+    boxShadow: '0 -10px 24px -8px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,248,236,0.04)',
+  },
+  tab: { flex: 1, alignItems: 'center', paddingTop: 0, paddingBottom: 12, gap: 9 },
+  lamp: { width: 22, height: 2, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: 'rgba(255,255,255,0.04)' },
+  lampOn: { backgroundColor: T.xenon, boxShadow: '0 0 10px rgba(244,241,234,0.9), 0 2px 14px rgba(244,241,234,0.5)' },
+  tabText: { color: T.ink3, fontFamily: T.mono, fontSize: 9.5, letterSpacing: 1, textTransform: 'uppercase' },
+  badge: {
+    color: '#120a02',
+    backgroundColor: T.sodium,
+    fontFamily: T.mono,
+    fontSize: 9,
+    fontWeight: '700',
+    minWidth: 15,
+    textAlign: 'center',
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    overflow: 'hidden',
+    boxShadow: `0 0 8px ${T.sodium}`,
+  },
 });

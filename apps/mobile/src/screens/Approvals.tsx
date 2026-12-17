@@ -3,7 +3,7 @@ import { Alert, ScrollView, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { COLORS } from '@null/protocol';
 import { pendingApprovals } from '@null/state';
-import { Button, Card, Empty, Header, Label, Mono } from '../components/ui';
+import { Button, Card, Empty, Header, Label, Mono, Well } from '../components/ui';
 import { confirmWithBiometrics } from '../lib/biometric';
 import { command, useNullShallow } from '../lib/hooks';
 import { T } from '../theme';
@@ -42,7 +42,7 @@ export function Approvals({ onOpenRun }: { onOpenRun: (id: string) => void }) {
         {list.map((a) => {
           const left = Math.max(0, Math.round((Date.parse(a.expiresAt) - now) / 1000));
           return (
-            <Card key={a.id} accent={RISK[a.risk]} style={{ gap: 10 }}>
+            <Card key={a.id} accent={RISK[a.risk]} style={{ gap: 10, paddingLeft: 16 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ color: RISK[a.risk], fontFamily: T.mono, fontSize: 11, letterSpacing: 1.2 }}>
                   {a.risk.toUpperCase()} RISK · {a.tool}
@@ -52,11 +52,11 @@ export function Approvals({ onOpenRun }: { onOpenRun: (id: string) => void }) {
               <Text style={{ color: T.ink, fontSize: 14 }} onPress={() => onOpenRun(a.runId)}>
                 {a.agentName} <Text style={{ color: T.ink3 }}>· open run ›</Text>
               </Text>
-              <View style={{ backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 8, padding: 10 }}>
+              <Well>
                 <Mono style={{ color: T.ink }} numberOfLines={12}>
                   {a.preview}
                 </Mono>
-              </View>
+              </Well>
               <Label>{a.reason}</Label>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Button title={a.risk === 'high' ? 'Allow (Face ID)' : 'Allow once'} tone="primary" busy={busy === a.id + 'allow'} onPress={() => void resolve(a.id, a.risk, 'allow')} style={{ flex: 1.3 }} />
