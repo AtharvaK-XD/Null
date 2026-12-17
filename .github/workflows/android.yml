@@ -1,0 +1,57 @@
+name: Android APK
+
+# Builds an installable APK of the phone app on GitHub's runners (they ship
+# the Android SDK). Run it from the Actions tab, or it runs when the app changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - apps/mobile/**
+      - packages/**
+      - pnpm-lock.yaml
+      - .github/workflows/android.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the native Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install --clean
+      # Release build, signed with the template's debug key: fine for installing
+      # on your own phone, not for the Play Store (use your own upload key there).
+      - name: Build APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+      - name: Rename
+        run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "Null-$(node -p "require('./apps/mobile/app.json').expo.version")-android.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: null-android-apk
+          path: Null-*-android.apk
+          if-no-files-found: error
+          retention-days: 30
