@@ -11,6 +11,7 @@ import { brushed, drawLabel, radial } from '../textures';
 const LEDS = 12;
 const MAX_SATELLITES = 8;
 const POD_H = 1.05;
+const PLINTH = 0.05;
 
 /** Twelve docking cradles; always present, dim when empty. */
 export function Bays() {
@@ -22,14 +23,28 @@ export function Bays() {
         const a = bayAngle(i);
         return (
           <group key={i} position={[x, y, z]} rotation={[0, -a + Math.PI / 2, 0]}>
-            <mesh position={[0, 0.03, 0]} receiveShadow castShadow>
-              <cylinderGeometry args={[0.5, 0.54, 0.06, 48]} />
-              <meshStandardMaterial color={COLORS.aluminiumBlack} metalness={0.95} roughness={0.35} roughnessMap={metal.roughnessMap} />
+            {/* Flush landing plate: dark anodised, set into the stone with a thin shadow gap */}
+            <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[0.5, 0.515, 96]} />
+              <meshBasicMaterial color="#030303" />
             </mesh>
-            <mesh position={[0, 0.062, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <ringGeometry args={[0.4, 0.42, 64]} />
-              <meshBasicMaterial color="#3a3835" />
+            <mesh position={[0, 0.007, 0]} receiveShadow>
+              <cylinderGeometry args={[0.5, 0.5, 0.014, 96]} />
+              <meshStandardMaterial color="#3a3936" metalness={0.75} roughness={0.42} roughnessMap={metal.roughnessMap} envMapIntensity={0.9} />
             </mesh>
+            <mesh position={[0, 0.0145, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[0.38, 0.388, 96]} />
+              <meshStandardMaterial color="#141414" metalness={0.5} roughness={0.6} />
+            </mesh>
+            {[0, 1, 2, 3].map((k) => {
+              const pa = Math.PI / 4 + (k * Math.PI) / 2;
+              return (
+                <mesh key={k} position={[Math.cos(pa) * 0.44, 0.019, Math.sin(pa) * 0.44]}>
+                  <cylinderGeometry args={[0.016, 0.018, 0.01, 16]} />
+                  <meshStandardMaterial color={COLORS.copper} metalness={1} roughness={0.3} />
+                </mesh>
+              );
+            })}
             <BayNumber index={i} />
           </group>
         );
@@ -49,9 +64,9 @@ function BayNumber({ index }: { index: number }) {
     return t;
   }, [index]);
   return (
-    <mesh position={[0, 0.064, 0.47]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[0.2, 0.1]} />
-      <meshBasicMaterial map={tex} transparent toneMapped={false} />
+    <mesh position={[0, 0.0152, 0.44]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[0.16, 0.08]} />
+      <meshStandardMaterial map={tex} transparent metalness={0.4} roughness={0.5} />
     </mesh>
   );
 }
@@ -141,7 +156,8 @@ export function AgentPod({ runId, bay }: { runId: string; bay: number }) {
   const { onSelectRun, selectedRunId, reducedMotion } = useScene();
   const read = useNullRef();
   const group = useRef<THREE.Group>(null);
-  const light = useRef<THREE.PointLight>(null);
+  const light = useRef<THREE.SpotLight>(null);
+  const spillTarget = useMemo(() => new THREE.Object3D(), []);
   const halo = useRef<THREE.Mesh>(null);
   const plate = useNameplate(runId);
   const leds = useLedStrip(LEDS);
@@ -163,7 +179,7 @@ export function AgentPod({ runId, bay }: { runId: string; bay: number }) {
     const age = t - born.current;
     const k = reducedMotion ? 1 : Math.min(1, age / 1.2);
     const ease = 1 - (1 - k) ** 3;
-    group.current.position.y = y + 0.06 + (1 - ease) * 2.2;
+    group.current.position.y = y + 0.014 + (1 - ease) * 2.2;
     // Terminal runs sink slightly and dim.
     const terminal = isTerminal(r.state);
     const tpsN = Math.min(1, r.tps / 120);
@@ -176,12 +192,12 @@ export function AgentPod({ runId, bay }: { runId: string; bay: number }) {
     }
     if (light.current) {
       light.current.color.copy(col);
-      light.current.intensity = terminal ? 0.4 : 1.2 + tpsN * 3;
+      light.current.intensity = terminal ? 0.6 : 2.4 + tpsN * 4;
     }
     if (halo.current) {
       const m = halo.current.material as THREE.MeshBasicMaterial;
       m.color.copy(col);
-      m.opacity = (terminal ? 0.08 : 0.22 + tpsN * 0.3) * (selected ? 1.8 : 1);
+      m.opacity = (terminal ? 0.03 : 0.08 + tpsN * 0.14) * (selected ? 1.8 : 1);
     }
     plate.draw();
   });
@@ -197,39 +213,74 @@ export function AgentPod({ runId, bay }: { runId: string; bay: number }) {
       }}
     >
       {/* Light pool on the floor */}
-      <mesh ref={halo} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
-        <planeGeometry args={[1.8, 1.8]} />
-        <meshBasicMaterial map={haloTex} transparent opacity={0.2} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      <mesh ref={halo} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0.15]}>
+        <planeGeometry args={[1.3, 1.3]} />
+        <meshBasicMaterial map={haloTex} transparent opacity={0.1} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </mesh>
-      {/* Body: raw brushed aluminium monolith with radiused edges */}
-      <RoundedBox args={[0.62, POD_H, 0.46]} radius={0.06} smoothness={5} position={[0, POD_H / 2, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color={COLORS.aluminiumRaw} metalness={1} roughness={0.32} roughnessMap={metal.roughnessMap} bumpMap={metal.bumpMap} bumpScale={0.15} envMapIntensity={2.4} />
+      {/* Recessed black plinth: the body floats on a shadow line */}
+      <mesh position={[0, PLINTH / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.54, PLINTH, 0.38]} />
+        <meshStandardMaterial color="#0b0b0b" metalness={0.6} roughness={0.55} />
+      </mesh>
+      {/* Body: bead-blasted aluminium monolith with radiused edges */}
+      <RoundedBox args={[0.62, POD_H - PLINTH, 0.46]} radius={0.05} smoothness={6} position={[0, PLINTH + (POD_H - PLINTH) / 2, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color="#a19d97" metalness={0.72} roughness={0.42} roughnessMap={metal.roughnessMap} envMapIntensity={2.2} />
       </RoundedBox>
-      {/* Smoked glass face with the nameplate behind it */}
-      <mesh position={[0, POD_H * 0.6, 0.232]}>
-        <planeGeometry args={[0.52, 0.26]} />
+      {/* Parting line around the body, as on a machined two-part housing */}
+      <mesh position={[0, POD_H * 0.84, 0]}>
+        <boxGeometry args={[0.624, 0.004, 0.464]} />
+        <meshStandardMaterial color="#121212" metalness={0.4} roughness={0.7} />
+      </mesh>
+      {/* Display well: a black glass pane sunk into the face, framed by a titanium bezel */}
+      <mesh position={[0, POD_H * 0.6, 0.229]}>
+        <boxGeometry args={[0.55, 0.3, 0.006]} />
+        <meshStandardMaterial color="#1d1c1b" metalness={1} roughness={0.25} />
+      </mesh>
+      <mesh position={[0, POD_H * 0.6, 0.2325]}>
+        <planeGeometry args={[0.53, 0.28]} />
+        <meshStandardMaterial color="#020203" roughness={0.3} metalness={0} />
+      </mesh>
+      <mesh position={[0, POD_H * 0.6, 0.233]}>
+        <planeGeometry args={[0.5, 0.25]} />
         <meshBasicMaterial map={plate.texture} transparent toneMapped={false} />
       </mesh>
-      <mesh position={[0, POD_H * 0.6, 0.236]}>
-        <planeGeometry args={[0.54, 0.28]} />
-        <meshPhysicalMaterial color="#0a0a0b" roughness={0.05} metalness={0} transparent opacity={0.32} clearcoat={1} clearcoatRoughness={0.03} />
+      <mesh position={[0, POD_H * 0.6, 0.235]}>
+        <planeGeometry args={[0.53, 0.28]} />
+        <meshPhysicalMaterial color="#0a0a0b" roughness={0.04} metalness={0} transparent opacity={0.22} clearcoat={1} clearcoatRoughness={0.02} envMapIntensity={1.4} />
       </mesh>
-      {/* LED strip: 12 cells down the face */}
+      {/* LED strip: 12 cells in a black channel */}
+      <mesh position={[0, POD_H * 0.36, 0.2305]}>
+        <boxGeometry args={[0.53, 0.026, 0.004]} />
+        <meshStandardMaterial color="#050505" roughness={0.6} />
+      </mesh>
       {leds.map((m, i) => (
-        <mesh key={i} position={[-0.24 + (i * 0.48) / (LEDS - 1), POD_H * 0.36, 0.232]} material={m}>
-          <boxGeometry args={[0.026, 0.012, 0.006]} />
+        <mesh key={i} position={[-0.24 + (i * 0.48) / (LEDS - 1), POD_H * 0.36, 0.2325]} material={m}>
+          <boxGeometry args={[0.028, 0.008, 0.002]} />
         </mesh>
       ))}
-      {/* Black anodised cap and copper tether port */}
-      <mesh position={[0, POD_H + 0.012, 0]} castShadow>
-        <boxGeometry args={[0.56, 0.024, 0.4]} />
-        <meshStandardMaterial color={COLORS.aluminiumBlack} metalness={0.9} roughness={0.4} />
+      {/* Engraved serial on the lower face */}
+      <mesh position={[0, POD_H * 0.2, 0.2305]}>
+        <boxGeometry args={[0.18, 0.003, 0.002]} />
+        <meshStandardMaterial color="#2a2928" roughness={0.6} />
       </mesh>
+      {/* Black anodised cap with cooling slots */}
+      <mesh position={[0, POD_H + 0.01, 0]} castShadow>
+        <boxGeometry args={[0.56, 0.02, 0.4]} />
+        <meshStandardMaterial color={COLORS.aluminiumBlack} metalness={0.85} roughness={0.45} />
+      </mesh>
+      {Array.from({ length: 9 }, (_, k) => (
+        <mesh key={k} position={[-0.2 + k * 0.05, POD_H + 0.0205, 0]}>
+          <boxGeometry args={[0.016, 0.002, 0.28]} />
+          <meshBasicMaterial color="#000" />
+        </mesh>
+      ))}
       <mesh position={[0, 0.18, -0.235]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.045, 0.045, 0.03, 24]} />
         <meshStandardMaterial color={COLORS.copper} metalness={1} roughness={0.25} />
       </mesh>
-      <pointLight ref={light} position={[0, 0.5, 0.6]} intensity={1} distance={2.2} decay={2} />
+      {/* Spill light: a downward cone off the face's lower edge. It never lights the face itself, so no hot glint in the metal. */}
+      <primitive object={spillTarget} position={[0, 0, 0.95]} />
+      <spotLight ref={light} target={spillTarget} position={[0, 0.2, 0.3]} angle={1.0} penumbra={1} intensity={1} distance={2.2} decay={2} />
       {selected && (
         <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.56, 0.585, 64]} />
@@ -285,14 +336,30 @@ export function SubPod({ runId, position }: { runId: string; position: [number, 
 
 const tetherVertex = /* glsl */ `
 varying float vU;
-void main() { vU = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+varying vec3 vN;
+varying vec3 vV;
+void main() {
+  vU = uv.x;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vN = normalize(mat3(modelMatrix) * normal);
+  vV = normalize(cameraPosition - wp.xyz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
 const tetherFragment = /* glsl */ `
 uniform float uTime; uniform float uFlow; uniform vec3 uColor; uniform float uAlive;
 varying float vU;
+varying vec3 vN;
+varying vec3 vV;
 void main() {
+  vec3 n = normalize(vN);
+  vec3 L = normalize(vec3(0.0, 1.0, 0.15));
+  float diff = 0.25 + 0.75 * max(dot(n, L), 0.0);
+  float spec = pow(max(dot(reflect(-L, n), normalize(vV)), 0.0), 28.0);
+  // Braided sheath: fine diagonal weave modulating the sheen.
+  float weave = 0.85 + 0.15 * sin(vU * 900.0 + atan(n.z, n.x) * 6.0);
   float pulses = smoothstep(0.86, 1.0, fract(vU * 6.0 - uTime * (0.4 + uFlow * 2.6)));
   vec3 copper = vec3(0.71, 0.42, 0.24) * 0.22;
-  vec3 c = copper + uColor * pulses * (0.4 + uFlow * 3.5) * uAlive;
+  vec3 c = copper * diff * weave + vec3(1.0, 0.78, 0.6) * spec * 0.35 + uColor * pulses * (0.4 + uFlow * 3.5) * uAlive;
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

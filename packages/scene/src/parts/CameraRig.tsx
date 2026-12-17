@@ -26,6 +26,9 @@ export function CameraRig() {
       while (root && root.parentRunId) root = store.getState().state.runs[root.parentRunId];
       if (root && root.bay !== null) target = bayShot(root.bay);
     }
+    // `bayN` frames a docking bay directly (used by the shot list and screenshot tests).
+    const bay = /^bay(\d+)$/.exec(shot);
+    if (bay) target = bayShot(Number(bay[1]) % 12);
     if (!target) return;
     void c.setLookAt(...target.position, ...target.target, !reducedMotion);
     idleSince.current = performance.now();

@@ -100,6 +100,7 @@ export function SolariBoard() {
     return { canvas: c, texture: t };
   }, []);
   // Current displayed characters and target characters; flaps step toward target.
+  const metal = useMemo(() => brushed(256), []);
   const shown = useRef<string[]>(Array.from({ length: BOARD_ROWS }, () => ' '.repeat(BOARD_COLS)));
   const lastStep = useRef(0);
 
@@ -126,7 +127,7 @@ export function SolariBoard() {
   const paint = () => {
     const a = canvas.getContext('2d');
     if (!a) return;
-    a.fillStyle = '#070708';
+    a.fillStyle = '#060606';
     a.fillRect(0, 0, canvas.width, canvas.height);
     const cw = canvas.width / BOARD_COLS;
     const ch = canvas.height / BOARD_ROWS;
@@ -138,16 +139,46 @@ export function SolariBoard() {
       for (let c = 0; c < BOARD_COLS; c++) {
         const x = c * cw;
         const y = r * ch;
-        // Flap cell with a hairline split
-        a.fillStyle = '#141416';
-        a.fillRect(x + 2, y + 3, cw - 4, ch - 6);
-        a.fillStyle = '#050505';
-        a.fillRect(x + 2, y + ch / 2 - 0.75, cw - 4, 1.5);
+        // Flap cell: upper flap catches the light, lower flap sits in its shadow, hairline split between.
+        const wear = wearOf(r, c);
+        const top = a.createLinearGradient(0, y + 3, 0, y + ch / 2);
+        top.addColorStop(0, shade(30 + wear));
+        top.addColorStop(1, shade(22 + wear));
+        a.fillStyle = top;
+        roundRect(a, x + 2.5, y + 3, cw - 5, ch / 2 - 3.5, 3);
+        const bot = a.createLinearGradient(0, y + ch / 2, 0, y + ch - 3);
+        bot.addColorStop(0, shade(15 + wear));
+        bot.addColorStop(1, shade(19 + wear));
+        a.fillStyle = bot;
+        roundRect(a, x + 2.5, y + ch / 2 + 0.5, cw - 5, ch / 2 - 3.5, 3);
         const chr = line[c] ?? ' ';
         if (chr !== ' ') {
-          a.fillStyle = r === 0 ? COLORS.sodium : r >= 7 ? '#bdb8b0' : COLORS.xenon;
+          const ink = r === 0 ? COLORS.sodium : r >= 7 ? '#b9b4ab' : '#ebe6dc';
+          a.save();
+          a.beginPath();
+          a.rect(x, y, cw, ch / 2 - 0.5);
+          a.clip();
+          a.fillStyle = ink;
           a.fillText(chr, x + cw / 2, y + ch / 2 + 1);
+          a.restore();
+          a.save();
+          a.beginPath();
+          a.rect(x, y + ch / 2 + 0.5, cw, ch / 2);
+          a.clip();
+          a.globalAlpha = 0.82; // the lower half is a separate leaf, slightly in shade
+          a.fillStyle = ink;
+          a.fillText(chr, x + cw / 2, y + ch / 2 + 1.5);
+          a.restore();
         }
+        // Split: dark gap with a highlight on the lower leaf's lip
+        a.fillStyle = '#000';
+        a.fillRect(x + 2, y + ch / 2 - 0.5, cw - 4, 1.5);
+        a.fillStyle = 'rgba(255,255,255,0.05)';
+        a.fillRect(x + 2.5, y + ch / 2 + 1, cw - 5, 1);
+        // Hinge pins at each side of the split
+        a.fillStyle = '#2a2a2a';
+        a.fillRect(x + 1, y + ch / 2 - 2, 2, 4);
+        a.fillRect(x + cw - 3, y + ch / 2 - 2, 2, 4);
       }
     }
     texture.needsUpdate = true;
@@ -182,18 +213,89 @@ export function SolariBoard() {
 
   const W = 7.2;
   const H = (W * canvas.height) / canvas.width;
+  const D = 0.34;
   return (
     <group position={[0, 4.6, -LAYOUT.chamberRadius + 1.15]}>
-      <RoundedBox args={[W + 0.3, H + 0.3, 0.2]} radius={0.03} position={[0, 0, -0.1]}>
-        <meshStandardMaterial color={COLORS.aluminiumBlack} metalness={0.9} roughness={0.42} />
+      {/* Housing: black anodised aluminium case standing off the wall on two brackets */}
+      <RoundedBox args={[W + 0.34, H + 0.34, D]} radius={0.025} smoothness={4} position={[0, 0, -D / 2 - 0.01]} castShadow receiveShadow>
+        <meshStandardMaterial color="#141414" metalness={0.85} roughness={0.38} roughnessMap={metal.roughnessMap} envMapIntensity={1.2} />
       </RoundedBox>
-      <mesh position={[0, 0, 0.005]}>
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} position={[sx * (W / 2 - 0.6), 0, -D - 0.25]} castShadow>
+          <boxGeometry args={[0.08, H * 0.7, 0.5]} />
+          <meshStandardMaterial color="#1b1b1b" metalness={0.8} roughness={0.5} />
+        </mesh>
+      ))}
+      {/* Flap field, sunk behind the bezel */}
+      <mesh position={[0, 0, 0.002]}>
         <planeGeometry args={[W, H]} />
-        <meshBasicMaterial map={texture} toneMapped={false} />
+        <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#ffffff" emissiveIntensity={0.55} roughness={0.55} metalness={0.1} />
       </mesh>
-      <pointLight intensity={2.5} distance={5} decay={2} color="#fff3e0" position={[0, 0, 0.8]} />
+      {/* Bezel: four bars with a chamfered inner lip */}
+      {[
+        [0, H / 2 + 0.085, W + 0.34, 0.17],
+        [0, -H / 2 - 0.085, W + 0.34, 0.17],
+        [-W / 2 - 0.085, 0, 0.17, H],
+        [W / 2 + 0.085, 0, 0.17, H],
+      ].map(([bx, by, bw, bh], k) => (
+        <mesh key={k} position={[bx ?? 0, by ?? 0, 0.025]} castShadow>
+          <boxGeometry args={[bw ?? 0, bh ?? 0, 0.05]} />
+          <meshStandardMaterial color="#1a1a1a" metalness={0.9} roughness={0.32} roughnessMap={metal.roughnessMap} />
+        </mesh>
+      ))}
+      {/* Corner screws */}
+      {[
+        [-1, 1],
+        [1, 1],
+        [-1, -1],
+        [1, -1],
+      ].map(([sx, sy], k) => (
+        <mesh key={k} position={[(sx ?? 0) * (W / 2 + 0.085), (sy ?? 0) * (H / 2 + 0.085), 0.052]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.022, 0.022, 0.01, 16]} />
+          <meshStandardMaterial color="#77736c" metalness={1} roughness={0.35} />
+        </mesh>
+      ))}
+      {/* Front glass: catches the ring light as a soft reflection */}
+      <mesh position={[0, 0, 0.03]}>
+        <planeGeometry args={[W, H]} />
+        <meshPhysicalMaterial color="#0b0b0b" roughness={0.1} metalness={0} transparent opacity={0.1} clearcoat={0.6} clearcoatRoughness={0.12} envMapIntensity={1.6} depthWrite={false} />
+      </mesh>
+      {/* Picture light: a slim bar on two arms, washing the flaps from above */}
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} position={[sx * W * 0.32, H / 2 + 0.22, 0.2]} rotation={[0.9, 0, 0]}>
+          <cylinderGeometry args={[0.012, 0.012, 0.5, 10]} />
+          <meshStandardMaterial color="#2a2a2a" metalness={1} roughness={0.35} />
+        </mesh>
+      ))}
+      <mesh position={[0, H / 2 + 0.36, 0.42]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.035, 0.035, W * 0.8, 24]} />
+        <meshStandardMaterial color="#1c1c1c" metalness={1} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, H / 2 + 0.33, 0.43]}>
+        <boxGeometry args={[W * 0.78, 0.01, 0.03]} />
+        <meshBasicMaterial color={new THREE.Color('#fff1dc').multiplyScalar(3)} toneMapped={false} />
+      </mesh>
+      <pointLight intensity={2} distance={4} decay={2} color="#fff1dc" position={[-W * 0.25, H / 2 + 0.2, 0.55]} />
+      <pointLight intensity={2} distance={4} decay={2} color="#fff1dc" position={[W * 0.25, H / 2 + 0.2, 0.55]} />
     </group>
   );
+}
+
+const shade = (v: number): string => `rgb(${v | 0},${v | 0},${(v + 1) | 0})`;
+/** A fixed, per-cell tone offset: real boards have flaps of slightly different age. */
+const wearOf = (r: number, c: number): number => {
+  const h = Math.sin(r * 127.1 + c * 311.7) * 43758.5453;
+  return (h - Math.floor(h)) * 5 - 2;
+};
+function roundRect(a: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rad: number): void {
+  a.beginPath();
+  a.moveTo(x + rad, y);
+  a.arcTo(x + w, y, x + w, y + h, rad);
+  a.arcTo(x + w, y + h, x, y + h, rad);
+  a.arcTo(x, y + h, x, y, rad);
+  a.arcTo(x, y, x + w, y, rad);
+  a.closePath();
+  a.fill();
 }
 
 function sanitize(s: string): string {
