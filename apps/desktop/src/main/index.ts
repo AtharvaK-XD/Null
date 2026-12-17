@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BrowserWindow, Menu, MessageChannelMain, Tray, app, globalShortcut, nativeImage, session, shell, utilityProcess, type UtilityProcess } from 'electron';
 
@@ -121,6 +122,17 @@ app.whenReady().then(() => {
     createTray();
   } catch {
     /* tray unsupported (e.g. some Linux desktops) */
+  }
+  // Verification hook: NULL_CAPTURE=/path.png writes a screenshot after NULL_CAPTURE_MS and quits.
+  const capture = process.env.NULL_CAPTURE;
+  if (capture && win) {
+    const w = win;
+    setTimeout(() => {
+      void w.webContents.capturePage().then((img) => {
+        writeFileSync(capture, img.toPNG());
+        app.quit();
+      });
+    }, Number(process.env.NULL_CAPTURE_MS ?? 20000));
   }
   globalShortcut.register('CommandOrControl+Shift+N', () => {
     if (!win) return;

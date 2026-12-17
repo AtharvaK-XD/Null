@@ -8,13 +8,13 @@
   },
   "scripts": {
     "dev:desktop": "pnpm --filter @null/desktop dev",
-    "dev:sim": "NULL_FORCE_SIM=1 pnpm --filter @null/desktop dev",
+    "dev:sim": "NULL_SIM=1 pnpm --filter @null/desktop dev",
     "dev:core": "pnpm --filter @null/core dev:headless",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "lint": "eslint .",
     "test": "turbo run test",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "dev:web": "node scripts/dev-web.mjs --scenario full-house"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
