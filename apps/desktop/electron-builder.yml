@@ -2,6 +2,7 @@
 # electron-vite, so the app ships without node_modules.
 appId: app.null.desktop
 productName: Null
+artifactName: Null-${version}-${os}-${arch}.${ext}
 directories:
   output: release
   buildResources: build
@@ -25,4 +26,6 @@ linux:
   target: [AppImage, deb]
   category: Development
   maintainer: Atharva
+deb:
+  packageName: null-desktop
 publish: null

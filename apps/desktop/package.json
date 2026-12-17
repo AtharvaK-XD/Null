@@ -35,5 +35,6 @@
     "zustand": "^5.1.0"
   },
   "description": "Null: a 3D control room for your AI coding agents",
-  "author": "Atharva"
+  "author": "Atharva",
+  "homepage": "https://github.com/AtharvaK-XD/null"
 }
