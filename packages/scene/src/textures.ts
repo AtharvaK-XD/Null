@@ -75,10 +75,15 @@ export interface PbrSet {
   bumpMap: THREE.Texture;
 }
 
-/** Board-formed concrete: low-frequency stains, pores, horizontal formwork seams. */
-export function concrete(size = 512): PbrSet {
+/**
+ * Board-formed concrete (one tile ≈ 4 × 4 m): vertical form boards with their own
+ * tone and wood grain, horizontal pour lifts, a grid of tie holes, and the water
+ * stains that bleed down from them. Everything is periodic, so the tile repeats cleanly.
+ */
+export function concrete(size = 1024): PbrSet {
   return memo(`concrete${size}`, () => {
     const n = makeNoise(11, 64);
+    const g = makeNoise(29, 64);
     const [c1, a] = canvas(size);
     const [c2, b] = canvas(size);
     const [c3, h] = canvas(size);
@@ -86,26 +91,51 @@ export function concrete(size = 512): PbrSet {
     const ib = b.createImageData(size, size);
     const ih = h.createImageData(size, size);
     const r = rng(5);
+    const BOARDS = 24;
+    const LIFTS = 3;
+    const TIES_X = 6;
+    const TIES_Y = 6;
+    const boardTone = Array.from({ length: BOARDS }, () => (r() - 0.5) * 0.07);
+    const boardShift = Array.from({ length: BOARDS }, () => r() * 64);
+    const tieR = size * 0.0065;
     for (let y = 0; y < size; y++) {
+      const v = y / size;
       for (let x = 0; x < size; x++) {
-        const u = (x / size) * 64;
-        const v = (y / size) * 64;
-        const stain = fbm(n, u * 0.08, v * 0.08, 5);
-        const grain = fbm(n, u * 1.7, v * 1.7, 3);
-        const seam = Math.abs(((y / size) * 6) % 1 - 0.5) < 0.004 ? 1 : 0;
-        const pore = r() > 0.9975 ? 1 : 0;
-        const base = 0.36 + stain * 0.22 + grain * 0.07 - seam * 0.12 - pore * 0.2;
+        const u = x / size;
+        const bi = Math.floor(u * BOARDS);
+        const bu = u * BOARDS - bi;
+        // Wood grain: long vertical streaks inside each board.
+        const grainW = fbm(g, u * 64 * 6, (v * 64 + (boardShift[bi] ?? 0)) * 0.35, 3);
+        const stain = fbm(n, u * 64 * 0.08, v * 64 * 0.08, 5);
+        const fine = fbm(n, u * 64 * 2.2, v * 64 * 2.2, 3);
+        const joint = Math.min(bu, 1 - bu) < 0.012 ? 1 : 0;
+        const lv = (v * LIFTS) % 1;
+        const lift = Math.min(lv, 1 - lv) < 0.0035 ? 1 : 0;
+        // Tie holes and the run-off stain below each one.
+        const tx = (u * TIES_X) % 1;
+        const ty = ((v + 0.5 / TIES_Y) * TIES_Y) % 1;
+        const dx = (tx - 0.5) * (size / TIES_X);
+        const dy = (ty - 0.5) * (size / TIES_Y);
+        const d = Math.hypot(dx, dy);
+        const hole = d < tieR ? 1 : 0;
+        const rim = d >= tieR && d < tieR * 1.9 ? 1 - (d - tieR) / (tieR * 0.9) : 0;
+        const below = dy > 0 && Math.abs(dx) < tieR * (1.2 + dy / (size / TIES_Y) * 2.2) ? Math.max(0, 1 - dy / ((size / TIES_Y) * 0.85)) : 0;
+        const runoff = below * (0.55 + 0.45 * fine) * (0.5 + stain);
+        const pore = r() > 0.997 ? 1 : 0;
+        let base = 0.47 + (boardTone[bi] ?? 0) + (stain - 0.5) * 0.2 + (fine - 0.5) * 0.08 + (grainW - 0.5) * 0.05;
+        base -= joint * 0.05 + lift * 0.09 + runoff * 0.13 + pore * 0.18 + hole * 0.34 + rim * 0.04;
         const i = (y * size + x) * 4;
         const cv = Math.max(0, Math.min(255, base * 255));
-        ia.data[i] = cv * 1.02;
+        ia.data[i] = cv * 1.015;
         ia.data[i + 1] = cv;
-        ia.data[i + 2] = cv * 0.96;
+        ia.data[i + 2] = cv * 0.965;
         ia.data[i + 3] = 255;
-        const rough = 0.78 + grain * 0.18 - stain * 0.1;
+        // Damp stains and holes are smoother; bare board faces are matte.
+        const rough = 0.84 + (fine - 0.5) * 0.12 + (grainW - 0.5) * 0.06 - runoff * 0.18 - hole * 0.3;
         ib.data[i] = ib.data[i + 1] = ib.data[i + 2] = Math.max(0, Math.min(255, rough * 255));
         ib.data[i + 3] = 255;
-        const hv = (grain * 0.7 + stain * 0.3 - pore * 0.6 - seam * 0.5) * 255;
-        ih.data[i] = ih.data[i + 1] = ih.data[i + 2] = Math.max(0, Math.min(255, hv));
+        const hv = 0.5 + (grainW - 0.5) * 0.5 + (fine - 0.5) * 0.35 - joint * 0.25 - lift * 0.3 - hole * 0.6 + rim * 0.1 - pore * 0.5;
+        ih.data[i] = ih.data[i + 1] = ih.data[i + 2] = Math.max(0, Math.min(255, hv * 255));
         ih.data[i + 3] = 255;
       }
     }
@@ -113,6 +143,47 @@ export function concrete(size = 512): PbrSet {
     b.putImageData(ib, 0, 0);
     h.putImageData(ih, 0, 0);
     return { map: toTexture(c1, true), roughnessMap: toTexture(c2, false), bumpMap: toTexture(c3, false) };
+  });
+}
+
+/** Honed basalt for the dais: near-black, fine speckle, satin finish with soft wear. */
+export function basalt(size = 512): PbrSet {
+  return memo(`basalt${size}`, () => {
+    const n = makeNoise(77, 64);
+    const [c1, a] = canvas(size);
+    const [c2, b] = canvas(size);
+    const [c3, h] = canvas(size);
+    const ia = a.createImageData(size, size);
+    const ib = b.createImageData(size, size);
+    const ih = h.createImageData(size, size);
+    const r = rng(9);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const u = (x / size) * 64;
+        const v = (y / size) * 64;
+        const cloud = fbm(n, u * 0.15, v * 0.15, 4);
+        const speck = r();
+        const fleck = speck > 0.985 ? 0.08 : speck < 0.01 ? -0.03 : 0;
+        const tone = 0.085 + (cloud - 0.5) * 0.03 + fleck;
+        const i = (y * size + x) * 4;
+        const cv = Math.max(0, Math.min(255, tone * 255));
+        ia.data[i] = cv;
+        ia.data[i + 1] = cv * 0.985;
+        ia.data[i + 2] = cv * 0.97;
+        ia.data[i + 3] = 255;
+        // Foot traffic polishes it unevenly.
+        const wear = fbm(n, u * 0.05 + 7, v * 0.05, 4);
+        const rough = 0.46 + (wear - 0.5) * 0.28 + (speck - 0.5) * 0.04;
+        ib.data[i] = ib.data[i + 1] = ib.data[i + 2] = Math.max(0, Math.min(255, rough * 255));
+        ib.data[i + 3] = 255;
+        ih.data[i] = ih.data[i + 1] = ih.data[i + 2] = 128 + (speck - 0.5) * 30;
+        ih.data[i + 3] = 255;
+      }
+    }
+    a.putImageData(ia, 0, 0);
+    b.putImageData(ib, 0, 0);
+    h.putImageData(ih, 0, 0);
+    return { map: toTexture(c1, true, 4), roughnessMap: toTexture(c2, false, 4), bumpMap: toTexture(c3, false, 4) };
   });
 }
 
@@ -154,6 +225,18 @@ export function terrazzo(size = 1024): PbrSet {
       b.arc(x, y, rad, 0, Math.PI * 2);
       b.fill();
     }
+    // Large soft smudges (mopping, footfall): the biggest cue that a polished floor is real.
+    const sn = makeNoise(3, 32);
+    const smudge = b.getImageData(0, 0, size, size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const m = fbm(sn, (x / size) * 32 * 0.12, (y / size) * 32 * 0.12, 4);
+        const k = (y * size + x) * 4;
+        const add = Math.max(0, m - 0.45) * 140;
+        smudge.data[k] = smudge.data[k + 1] = smudge.data[k + 2] = Math.min(255, (smudge.data[k] ?? 0) + add);
+      }
+    }
+    b.putImageData(smudge, 0, 0);
     // Micro-scratches catch the reflections.
     b.globalAlpha = 0.18;
     b.strokeStyle = '#5a5a5a';

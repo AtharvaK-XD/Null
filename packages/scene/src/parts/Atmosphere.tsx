@@ -11,10 +11,11 @@ export function Atmosphere() {
   const pts = useRef<THREE.Points>(null);
   const sprite = useMemo(() => radial(64, 'rgba(255,250,240,1)', 'rgba(255,250,240,0)'), []);
   const geom = useMemo(() => {
-    const n = tier.dust;
+    // A few motes, only inside the cone of the ceiling ring where the key light would catch them.
+    const n = Math.round(tier.dust / 4);
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const r = Math.sqrt(Math.random()) * (LAYOUT.ceilingRingRadius + 1);
+      const r = Math.sqrt(Math.random()) * LAYOUT.ceilingRingRadius * 0.85;
       const a = Math.random() * Math.PI * 2;
       pos[i * 3] = Math.cos(a) * r;
       pos[i * 3 + 1] = 0.3 + Math.random() * (LAYOUT.chamberHeight - 0.8);
@@ -46,7 +47,7 @@ export function Atmosphere() {
   return (
     <group>
       <points ref={pts} geometry={geom}>
-        <pointsMaterial map={sprite} size={0.018} transparent opacity={0.35} depthWrite={false} sizeAttenuation blending={THREE.AdditiveBlending} />
+        <pointsMaterial map={sprite} size={0.012} transparent opacity={0.22} depthWrite={false} sizeAttenuation blending={THREE.AdditiveBlending} />
       </points>
       {tier.volumetric && (
         <mesh position={[0, LAYOUT.chamberHeight / 2, 0]}>
@@ -57,7 +58,7 @@ export function Atmosphere() {
             side={THREE.DoubleSide}
             blending={THREE.AdditiveBlending}
             vertexShader={`varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv=uv; vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`}
-            fragmentShader={`varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float rim = pow(1.0 - abs(dot(vN, vV)), 2.0); float fall = smoothstep(0.0, 1.0, vUv.y); gl_FragColor = vec4(vec3(1.0,0.97,0.92) * rim * fall * 0.035, 1.0); }`}
+            fragmentShader={`varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float rim = pow(1.0 - abs(dot(vN, vV)), 2.0); float fall = smoothstep(0.0, 1.0, vUv.y); gl_FragColor = vec4(vec3(1.0,0.97,0.92) * rim * fall * 0.022, 1.0); }`}
           />
         </mesh>
       )}

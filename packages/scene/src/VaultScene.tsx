@@ -67,7 +67,7 @@ export function VaultScene(props: VaultSceneProps) {
     <Canvas
       shadows="soft"
       dpr={tier.dpr}
-      camera={{ position: [0, 4.4, 9.7], fov: 46, near: 0.05, far: 80 }}
+      camera={{ position: [0, 4.4, 9.7], fov: 44, near: 0.05, far: 80 }}
       gl={{
         antialias: false,
         powerPreference: 'high-performance',

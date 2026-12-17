@@ -299,7 +299,7 @@ function Gauge({ provider, x }: { provider: ProviderId; x: number }) {
       </mesh>
       <mesh position={[0, 0, 0.002]}>
         <circleGeometry args={[0.47, 64]} />
-        <meshStandardMaterial map={face} roughness={0.6} />
+        <meshStandardMaterial map={face} color="#a8a297" roughness={0.6} />
       </mesh>
       <group ref={needle} position={[0, 0, 0.012]}>
         <mesh position={[0, 0.17, 0]}>

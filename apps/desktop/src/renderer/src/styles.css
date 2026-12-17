@@ -21,14 +21,25 @@
 html, body, #root { height: 100%; margin: 0; background: #050506; color: var(--color-ink); overflow: hidden; }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1, "ss01" 1; }
 
-/* Smoked glass: the only 2D surface material in Null. */
+/* Smoked glass: the only 2D surface material in Null.
+   Layers, top to bottom: fine frosting grain, light from the ceiling ring catching the top edge, the smoked tint. */
 .glass {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(140% 70% at 50% -10%, rgba(255, 248, 236, 0.05), transparent 55%),
+    linear-gradient(180deg, rgba(22, 21, 20, 0.9), rgba(8, 8, 8, 0.95));
   /* Opaque enough that small text stays readable over the bright parts of the vault. */
-  background: linear-gradient(180deg, rgba(20, 20, 22, 0.9), rgba(9, 9, 10, 0.94));
-  backdrop-filter: blur(24px) saturate(1.1);
-  -webkit-backdrop-filter: blur(24px) saturate(1.1);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(26px) saturate(1.15) brightness(0.85);
+  -webkit-backdrop-filter: blur(26px) saturate(1.15) brightness(0.85);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-top-color: rgba(255, 250, 240, 0.13);
+  border-bottom-color: rgba(0, 0, 0, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 240, 0.05),
+    inset 0 -12px 24px -12px rgba(0, 0, 0, 0.5),
+    0 1px 1px rgba(0, 0, 0, 0.5),
+    0 10px 20px -8px rgba(0, 0, 0, 0.6),
+    0 34px 80px -28px rgba(0, 0, 0, 0.9);
 }
 .hair { border-color: rgba(255, 255, 255, 0.07); }
 .label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-ink-2); }
