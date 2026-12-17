@@ -24,10 +24,10 @@ const autoApprove = (core: NullCore): void => {
   });
 };
 
-const until = async (fn: () => boolean, ms = 30_000): Promise<void> => {
+const until = async (fn: () => boolean, ms = 30_000, what = 'condition'): Promise<void> => {
   const t0 = Date.now();
   while (!fn()) {
-    if (Date.now() - t0 > ms) throw new Error('timeout');
+    if (Date.now() - t0 > ms) throw new Error(`timed out after ${ms} ms waiting for ${what}`);
     await new Promise((r) => setTimeout(r, 50));
   }
 };
@@ -62,13 +62,20 @@ describe('core (simulated)', () => {
     await core.command('settings.update', { key: 'approvalTimeoutSec', value: 1 });
     const res = await core.command('sim.scenario', { scenario: 'approval-heavy', speed: 20 });
     expect(res.ok).toBe(true);
-    await until(() => Object.values(core.bus.getState().approvals).some((a) => a.state === 'expired'));
-    const live = Object.values(core.bus.getState().runs).find((r) => !['completed', 'failed', 'cancelled'].includes(r.state));
+    await until(() => Object.values(core.bus.getState().approvals).some((a) => a.state === 'expired'), 15_000, 'an approval to expire');
+    const terminal = ['completed', 'failed', 'cancelled'];
+    const live = Object.values(core.bus.getState().runs).find((r) => !terminal.includes(r.state));
     if (live) {
-      await core.command('run.cancel', { runId: live.id });
-      await until(() => core.bus.getState().runs[live.id]?.state === 'cancelled');
+      // The run may finish on its own between reading state and cancelling it;
+      // then cancel answers NOT_FOUND and the run must already be terminal.
+      const res = await core.command('run.cancel', { runId: live.id });
+      if (res.ok) await until(() => core.bus.getState().runs[live.id]?.state === 'cancelled', 10_000, 'the run to be cancelled');
+      else {
+        expect(res.error?.code).toBe('NOT_FOUND');
+        await until(() => terminal.includes(core.bus.getState().runs[live.id]?.state ?? ''), 10_000, 'the run to end');
+      }
     }
-  });
+  }, 30_000);
 
   it('delegates to sub-agents with parent/child links', async () => {
     const core = await mk();
