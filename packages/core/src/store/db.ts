@@ -125,6 +125,13 @@ const MIGRATIONS: string[] = [
   create table blobs (sha256 text primary key, size integer not null, data blob not null, created_at text not null);
   create table command_log (id text primary key, device_id text not null, type text not null, received_at text not null, ok integer not null);
   `,
+  `
+  create table devices (
+    id text primary key, name text not null, platform text not null,
+    sign_public text not null, box_public text not null, caps text not null,
+    supabase_uid text, paired_at text not null, revoked_at text, last_seen_at text
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

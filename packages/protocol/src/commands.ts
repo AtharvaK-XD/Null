@@ -51,6 +51,25 @@ export const COMMANDS = {
     cap: 'operate',
     schema: z.object({ scenario: z.string(), speed: z.number().min(0.1).max(50).default(1) }),
   },
+  'device.pair.start': { cap: 'configure', schema: z.object({}) },
+  'device.pair.resolve': {
+    cap: 'configure',
+    schema: z.object({
+      requestId: z.string(),
+      decision: z.enum(['approve', 'reject']),
+      caps: z.array(z.enum(['observe', 'operate', 'approve'])).default(['observe', 'operate', 'approve']),
+    }),
+  },
+  'device.revoke': { cap: 'configure', schema: z.object({ deviceId: z.string() }) },
+  'relay.configure': {
+    cap: 'admin',
+    schema: z.object({
+      enabled: z.boolean(),
+      kind: z.enum(['null-relay', 'supabase']).default('null-relay'),
+      url: z.string().max(500).default(''),
+      anonKey: z.string().max(2000).optional(),
+    }),
+  },
   'snapshot.get': { cap: 'observe', schema: z.object({ sinceSeq: z.number().int().optional() }) },
   'blob.get': { cap: 'observe', schema: z.object({ sha256: z.string().regex(/^[a-f0-9]{64}$/) }) },
 } as const satisfies Record<string, { cap: Capability; schema: z.ZodType }>;

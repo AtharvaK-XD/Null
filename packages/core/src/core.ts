@@ -1,5 +1,5 @@
 import { mkdirSync, existsSync, statSync } from 'node:fs';
-import { tmpdir, platform, homedir } from 'node:os';
+import { tmpdir, platform, homedir, hostname } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import {
   COMMANDS,
@@ -29,6 +29,7 @@ import { AntigravityAdapter } from './providers/antigravity/adapter';
 import { SimAdapter } from './providers/sim/adapter';
 import type { McpInjection, ProviderAdapter, ProviderCapabilities } from './providers/types';
 import { runScenario } from './sim/scenarios';
+import { RelayBridge, type BackendFactory, type RelayConfig } from './relay/bridge';
 import { nowIso, uuid } from './util';
 
 export interface CoreConfig {
@@ -39,6 +40,10 @@ export interface CoreConfig {
   /** How CLIs launch null-mcp. Defaults to `node --import tsx <src>/bin/null-mcp.ts`. */
   mcpLauncher?: { command: string; args: string[]; env?: Record<string, string> };
   simSpeed?: number;
+  /** Override relay transports (tests use an in-memory relay). */
+  relayBackend?: BackendFactory;
+  /** Name shown on paired phones. Defaults to the hostname. */
+  name?: string;
 }
 
 export interface Settings {
@@ -76,6 +81,7 @@ export class NullCore {
   readonly runs: RunManager;
   readonly missions: Missions;
   readonly coreId: string;
+  readonly relay: RelayBridge;
   private readonly ipc: IpcServer;
   private readonly adapters = new Map<ProviderId, ProviderAdapter>();
   private caps = new Map<ProviderId, ProviderCapabilities>();
@@ -121,6 +127,16 @@ export class NullCore {
       forceSim: () => !!cfg.forceSim,
     });
     this.missions = new Missions(this.bus, this.agents, this.runs, join(cfg.dataDir, 'scratch'));
+    this.relay = new RelayBridge({
+      db: this.db,
+      bus: this.bus,
+      dataDir: cfg.dataDir,
+      coreId: this.coreId,
+      name: cfg.name ?? hostname(),
+      command: (type, payload, deviceId) => this.command(type, payload, deviceId),
+      snapshot: () => this.snapshot(),
+      ...(cfg.relayBackend ? { backendFactory: cfg.relayBackend } : {}),
+    });
   }
 
   async start(): Promise<void> {
@@ -135,7 +151,7 @@ export class NullCore {
     this.timers.push(setInterval(() => this.heartbeat(), 5000));
     this.timers.push(setInterval(() => this.quota(), 30_000));
     this.quota();
-    this.bus.emit('relay.status', { state: 'disabled', detail: 'Sign in and pair a phone to enable sync.' });
+    await this.relay.start();
   }
 
   /** Runs left live by a previous crash are marked failed (master prompt §24.1). */
@@ -300,6 +316,20 @@ export class NullCore {
         mkdirSync(cwd, { recursive: true });
         return { id: runScenario(a.scenario, { agents: this.agents, runs: this.runs, missions: this.missions, cwd }) };
       }
+      case 'device.pair.start':
+        return this.relay.startPairing();
+      case 'device.pair.resolve': {
+        const a = p as CommandPayload<'device.pair.resolve'>;
+        return this.relay.resolvePairing(a.requestId, a.decision, a.caps);
+      }
+      case 'device.revoke':
+        await this.relay.revoke((p as { deviceId: string }).deviceId);
+        return null;
+      case 'relay.configure': {
+        const a = p as CommandPayload<'relay.configure'>;
+        await this.relay.configure({ enabled: a.enabled, kind: a.kind, url: a.url, ...(a.anonKey ? { anonKey: a.anonKey } : {}) });
+        return this.relay.config;
+      }
       case 'snapshot.get':
         return this.snapshot();
       case 'blob.get':
@@ -324,8 +354,20 @@ export class NullCore {
     return w;
   }
 
-  snapshot(): { state: NullState; workspaces: Workspace[]; settings: Settings; models: ReturnType<ModelRegistry['list']> } {
-    return { state: this.bus.getState(), workspaces: this.workspaces(), settings: this.settings, models: this.models.list() };
+  snapshot(): {
+    state: NullState;
+    workspaces: Workspace[];
+    settings: Settings;
+    models: ReturnType<ModelRegistry['list']>;
+    relay: { config: RelayConfig; identity: RelayBridge['identity'] };
+  } {
+    return {
+      state: this.bus.getState(),
+      workspaces: this.workspaces(),
+      settings: this.settings,
+      models: this.models.list(),
+      relay: { config: this.relay.config, identity: this.relay.identity },
+    };
   }
 
   onEvents(fn: (events: NullEvent[]) => void): () => void {
@@ -377,6 +419,7 @@ export class NullCore {
 
   async stop(reason = 'shutdown'): Promise<void> {
     for (const t of this.timers) clearInterval(t);
+    await this.relay.stop();
     this.bus.emit('core.stopping', { reason });
     await this.runs.stopAll(reason);
     this.bus.close();

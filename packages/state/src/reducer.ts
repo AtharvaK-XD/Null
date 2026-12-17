@@ -26,6 +26,7 @@ export const initialState = (): NullState => ({
   quota: {},
   ledger: { byProvider: {}, totalTokens: 0, realTokens: 0 },
   devices: {},
+  pairing: {},
   memory: {},
   station: { path: null, files: [] },
   ticker: [],
@@ -97,16 +98,42 @@ function applyOne(s: Draft<NullState>, e: NullEvent): void {
       s.relay = { state: e.payload.state, detail: e.payload.detail };
       return;
     case 'device.paired':
-      s.devices[e.payload.deviceId] = { name: e.payload.name, platform: e.payload.platform, online: false, revoked: false };
+      s.devices[e.payload.deviceId] = {
+        name: e.payload.name,
+        platform: e.payload.platform,
+        online: false,
+        revoked: false,
+        caps: e.payload.caps,
+        fingerprint: e.payload.fingerprint,
+        lastSeenAt: null,
+      };
+      return;
+    case 'device.pair.pending':
+      s.pairing[e.payload.requestId] = {
+        name: e.payload.name,
+        platform: e.payload.platform,
+        sas: e.payload.sas,
+        fingerprint: e.payload.fingerprint,
+        expiresAt: e.payload.expiresAt,
+      };
+      return;
+    case 'device.pair.resolved':
+      delete s.pairing[e.payload.requestId];
       return;
     case 'device.revoked': {
       const d = s.devices[e.payload.deviceId];
-      if (d) d.revoked = true;
+      if (d) {
+        d.revoked = true;
+        d.online = false;
+      }
       return;
     }
     case 'device.presence': {
       const d = s.devices[e.payload.deviceId];
-      if (d) d.online = e.payload.online;
+      if (d) {
+        d.online = e.payload.online;
+        if (e.payload.online) d.lastSeenAt = e.ts;
+      }
       return;
     }
     case 'agent.created':

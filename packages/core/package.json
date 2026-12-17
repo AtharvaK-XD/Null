@@ -24,7 +24,9 @@
     "execa": "^10.2.1",
     "tree-kill": "^1.2.2",
     "ws": "^8.23.3",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@null/crypto": "workspace:*",
+    "@null/relay": "workspace:*"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2"

@@ -150,7 +150,8 @@ export interface NullState {
   missionOrder: string[];
   quota: Partial<Record<ProviderId, QuotaView>>;
   ledger: LedgerTotals;
-  devices: Record<string, { name: string; platform: string; online: boolean; revoked: boolean }>;
+  devices: Record<string, { name: string; platform: string; online: boolean; revoked: boolean; caps: string[]; fingerprint: string; lastSeenAt: string | null }>;
+  pairing: Record<string, { name: string; platform: string; sas: string; fingerprint: string; expiresAt: string }>;
   memory: Record<string, Record<string, string>>;
   station: { path: string | null; files: { path: string; added: number; removed: number }[] };
   ticker: { ts: string; text: string }[];
