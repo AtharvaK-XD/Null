@@ -1,4 +1,5 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import {
   b64u,
@@ -23,6 +24,7 @@ import {
 } from '@null/crypto';
 import { COMMANDS, signingBytes, type CommandEnvelope, type CommandType, type NullEvent } from '@null/protocol';
 import { nullRelayConnector, pairRoom, type PairAcceptBody, type PairRequestBody, type RelayConnector, type RelayLink } from '@null/relay';
+import { createRelayServer, type RelayServer, type RelayServerEvent } from '@null/relay/server';
 import type { EventBus } from '../bus/event-bus';
 import type { DB } from '../store/db';
 import { getMeta, setMeta } from '../store/db';
@@ -31,9 +33,39 @@ import { nowIso, uuid } from '../util';
 
 export interface RelayConfig {
   enabled: boolean;
-  kind: 'null-relay' | 'supabase';
+  /** built-in: this desktop hosts the relay itself; `url` is the address phones are given. */
+  kind: 'null-relay' | 'supabase' | 'built-in';
   url: string;
   anonKey?: string;
+  port?: number;
+}
+
+export interface LocalAddress {
+  address: string;
+  iface: string;
+  kind: 'tailscale' | 'lan' | 'virtual';
+}
+
+/** IPv4 addresses a phone could use to reach this machine, best first. */
+export function localAddresses(): LocalAddress[] {
+  const out: LocalAddress[] = [];
+  for (const [iface, list] of Object.entries(networkInterfaces())) {
+    for (const a of list ?? []) {
+      if (a.family !== 'IPv4' || a.internal) continue;
+      const tailscale = /tailscale/i.test(iface) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address);
+      // VirtualBox / Hyper-V / WSL / Docker adapters are reachable only from this PC.
+      const virtual = /virtualbox|vmware|vethernet|hyper-v|wsl|docker|vboxnet|br-|veth/i.test(iface) || a.address.startsWith('192.168.56.');
+      out.push({ address: a.address, iface, kind: tailscale ? 'tailscale' : virtual ? 'virtual' : 'lan' });
+    }
+  }
+  const rank = { tailscale: 0, lan: 1, virtual: 2 } as const;
+  return out.sort((x, y) => rank[x.kind] - rank[y.kind]);
+}
+
+export interface HostedRelayInfo {
+  port: number;
+  /** The last device (other than this PC) that reached the relay. Answers "is my phone getting through?". */
+  lastOutside: { ip: string; at: string } | null;
 }
 
 /** Hooks a transport may need beyond frames (Supabase grants channel access per member). */
@@ -104,6 +136,11 @@ export class RelayBridge {
   private unsub: (() => void) | null = null;
   private sweep: NodeJS.Timeout | null = null;
   private seenCommands = new Set<string>();
+  private hosted: RelayServer | null = null;
+  private hostInfo: HostedRelayInfo | null = null;
+  /** Address this desktop itself uses to reach its built-in relay (its own connections are not "outside"). */
+  private hostAddr = '127.0.0.1';
+  private linkState: 'connecting' | 'online' | 'offline' = 'connecting';
 
   constructor(
     private readonly deps: {
@@ -130,6 +167,25 @@ export class RelayBridge {
 
   get config(): RelayConfig {
     return { ...this.cfg, ...(this.cfg.anonKey ? { anonKey: '•••' } : {}) };
+  }
+
+  /** Built-in relay status for the Devices screen (null when this desktop is not hosting). */
+  get hosting(): HostedRelayInfo | null {
+    return this.hostInfo ? { ...this.hostInfo } : null;
+  }
+
+  private hostedDetail(): string {
+    const h = this.hostInfo;
+    if (!h) return '';
+    const seen = h.lastOutside ? `last outside connection ${h.lastOutside.ip} at ${new Date(h.lastOutside.at).toLocaleTimeString()}` : 'no phone has reached it yet';
+    return `this PC · port ${h.port} · ${seen}`;
+  }
+
+  private onHostEvent(e: RelayServerEvent): void {
+    if (!this.hostInfo || e.type !== 'connect') return;
+    if (e.ip === '127.0.0.1' || e.ip === '::1' || e.ip === this.hostAddr) return;
+    this.hostInfo.lastOutside = { ip: e.ip, at: nowIso() };
+    if (this.linkState === 'online') this.deps.bus.emit('relay.status', { state: 'online', detail: this.hostedDetail() });
   }
 
   get identity() {
@@ -164,14 +220,46 @@ export class RelayBridge {
     }
     this.deps.bus.emit('relay.status', { state: 'connecting', detail: this.cfg.url });
     try {
-      this.backend = await (this.deps.backendFactory ?? defaultBackend)(this.cfg, this.deps.dataDir);
+      if (this.cfg.kind === 'built-in') {
+        const port = this.cfg.port ?? 7800;
+        // Listen only on the network the person picked (e.g. Tailscale), not on every adapter.
+        // Fall back to all adapters when the address is a hostname or not on this machine.
+        const want = /^wss?:\/\/([^:/]+)/.exec(this.cfg.url)?.[1] ?? '';
+        const host = localAddresses().some((a) => a.address === want) ? want : '0.0.0.0';
+        this.hostAddr = host === '0.0.0.0' ? '127.0.0.1' : host;
+        try {
+          this.hosted = await createRelayServer({ port, host, onEvent: (e) => this.onHostEvent(e) }).ready;
+        } catch (e) {
+          const err = e as NodeJS.ErrnoException;
+          throw new Error(
+            err.code === 'EADDRINUSE'
+              ? `Port ${port} is already in use. Close any null-relay running in a terminal, or choose another port.`
+              : err.code === 'EADDRNOTAVAIL'
+                ? `${host} is no longer an address of this PC (network changed?). Pick the address again.`
+                : err.code === 'EACCES'
+                ? `Not allowed to listen on port ${port}. Choose a port above 1024.`
+                : err.message,
+          );
+        }
+        this.hostInfo = { port: this.hosted.port, lastOutside: null };
+      }
+      this.backend = this.deps.backendFactory
+        ? await this.deps.backendFactory(this.cfg, this.deps.dataDir)
+        : this.hosted
+          ? { connector: nullRelayConnector(`ws://${this.hostAddr}:${this.hosted.port}`) }
+          : await defaultBackend(this.cfg, this.deps.dataDir);
       await this.backend.init?.(this.room);
     } catch (e) {
+      await this.closeHosted();
       this.deps.bus.emit('relay.status', { state: 'offline', detail: e instanceof Error ? e.message : String(e) });
       return;
     }
     this.link = this.backend.connector(this.room, {
-      onStatus: (s, detail) => this.deps.bus.emit('relay.status', { state: s, ...(detail ? { detail } : {}) }),
+      onStatus: (s, detail) => {
+        this.linkState = s;
+        const d = s === 'online' && this.hostInfo ? this.hostedDetail() : detail;
+        this.deps.bus.emit('relay.status', { state: s, ...(d ? { detail: d } : {}) });
+      },
       onFrame: (f) => void this.onFrame(f),
     });
     this.unsub = this.deps.bus.subscribe((events) => this.fanOut(events));
@@ -185,12 +273,25 @@ export class RelayBridge {
     this.link?.close();
     this.pairLink?.close();
     this.link = this.pairLink = null;
+    this.backend = null;
+    await this.closeHosted();
+  }
+
+  private async closeHosted(): Promise<void> {
+    const h = this.hosted;
+    this.hosted = null;
+    this.hostInfo = null;
+    await h?.close().catch(() => undefined);
   }
 
   async configure(cfg: RelayConfig): Promise<void> {
     if (cfg.kind === 'supabase' && cfg.enabled && !cfg.anonKey && this.cfg.anonKey) cfg = { ...cfg, anonKey: this.cfg.anonKey };
     if (cfg.enabled) {
       if (cfg.kind === 'null-relay' && !/^wss?:\/\/[^\s]+$/.test(cfg.url)) throw new NullError('INVALID_COMMAND', 'Relay URL must start with ws:// or wss://');
+      if (cfg.kind === 'built-in') {
+        if (!/^wss?:\/\/[^\s/]+(:\d+)?\/?$/.test(cfg.url)) throw new NullError('INVALID_COMMAND', 'Pick the address your phone should use, like ws://192.168.1.5:7800.');
+        if (cfg.port !== undefined && cfg.port !== 0 && (cfg.port < 1024 || cfg.port > 65535)) throw new NullError('INVALID_COMMAND', 'Port must be between 1024 and 65535.');
+      }
       if (cfg.kind === 'supabase' && (!/^https:\/\/[^\s]+$/.test(cfg.url) || !cfg.anonKey)) throw new NullError('INVALID_COMMAND', 'Supabase needs the project https URL and its anon key.');
       if (cfg.anonKey && /service_role/.test(atobSafe(cfg.anonKey))) throw new NullError('INVALID_COMMAND', 'That is a service_role key. Use the anon (publishable) key; the service key must never leave your server.');
     }

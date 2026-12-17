@@ -7,6 +7,7 @@ import { signingBytes } from '@null/protocol';
 import { memoryRelay, nullRelayConnector, pairWithOffer, RemoteClient, uuid4, type RelayConnector } from '@null/relay';
 import { createRelayServer } from '@null/relay/server';
 import { NullCore } from '../src/core';
+import { localAddresses } from '../src/relay/bridge';
 
 const cores: NullCore[] = [];
 const clients: RemoteClient[] = [];
@@ -191,5 +192,70 @@ describe('relay bridge', () => {
     } finally {
       await srv.close();
     }
+  });
+
+  it('hosts the relay itself (built-in) and pairs a phone through it', async () => {
+    const core = new NullCore({ dataDir: mkdtempSync(join(tmpdir(), 'null-relay-')), version: 'test', forceSim: true });
+    await core.start();
+    cores.push(core);
+    // port 0: the OS picks a free port (the UI uses 7800).
+    const r = await core.command('relay.configure', { enabled: true, kind: 'built-in', url: 'ws://192.168.1.5:7800', port: 0 });
+    expect(r.ok, JSON.stringify(r.error)).toBe(true);
+    await until(() => core.bus.getState().relay.state === 'online');
+    const snap = core.snapshot().relay;
+    expect(snap.hosting?.port).toBeGreaterThan(0);
+    expect(core.bus.getState().relay.detail).toMatch(/this PC · port \d+ · no phone has reached it yet/);
+    // Phones are given the address the person picked, not the loopback the desktop uses.
+    const start = await core.command('device.pair.start', {});
+    expect(decodeOffer((start.data as { code: string }).code).relay).toBe('ws://192.168.1.5:7800');
+    const { paired } = await pairPhone(core, nullRelayConnector(`ws://127.0.0.1:${snap.hosting!.port}`));
+    expect((await paired).relay).toBe('ws://192.168.1.5:7800');
+
+    // A second desktop asking for the same port gets a clear message, not a crash.
+    const other = new NullCore({ dataDir: mkdtempSync(join(tmpdir(), 'null-relay-')), version: 'test', forceSim: true });
+    await other.start();
+    cores.push(other);
+    expect((await other.command('relay.configure', { enabled: true, kind: 'built-in', url: 'ws://192.168.1.5:7800', port: snap.hosting!.port })).ok).toBe(true);
+    await until(() => other.bus.getState().relay.state === 'offline');
+    expect(other.bus.getState().relay.detail).toMatch(/already in use/);
+    expect(other.snapshot().relay.hosting).toBeNull();
+
+    // Turning it off frees the port.
+    await core.command('relay.configure', { enabled: false, kind: 'built-in', url: '' });
+    expect(core.snapshot().relay.hosting).toBeNull();
+    expect((await other.command('relay.configure', { enabled: true, kind: 'built-in', url: 'ws://192.168.1.5:7800', port: snap.hosting!.port })).ok).toBe(true);
+    await until(() => other.bus.getState().relay.state === 'online');
+    await other.command('relay.configure', { enabled: false, kind: 'built-in', url: '' });
+  });
+
+  it('rejects a built-in relay without a usable address', async () => {
+    const core = new NullCore({ dataDir: mkdtempSync(join(tmpdir(), 'null-relay-')), version: 'test', forceSim: true });
+    await core.start();
+    cores.push(core);
+    const r = await core.command('relay.configure', { enabled: true, kind: 'built-in', url: 'http://nope', port: 7800 });
+    expect(r.ok).toBe(false);
+    expect(r.error?.message).toMatch(/address your phone should use/);
+  });
+
+  it('listens only on the address the person picked', async () => {
+    const lan = localAddresses()[0];
+    if (!lan) return; // machine without a network adapter
+    const core = new NullCore({ dataDir: mkdtempSync(join(tmpdir(), 'null-relay-')), version: 'test', forceSim: true });
+    await core.start();
+    cores.push(core);
+    expect((await core.command('relay.configure', { enabled: true, kind: 'built-in', url: `ws://${lan.address}:0`, port: 0 })).ok).toBe(true);
+    await until(() => core.bus.getState().relay.state === 'online');
+    const port = core.snapshot().relay.hosting!.port;
+    const reach = (host: string) =>
+      new Promise<boolean>((resolve) => {
+        const ws = new WebSocket(`ws://${host}:${port}`);
+        ws.onopen = () => (ws.close(), resolve(true));
+        ws.onerror = () => resolve(false);
+      });
+    expect(await reach(lan.address)).toBe(true);
+    expect(await reach('127.0.0.1')).toBe(false);
+    // The desktop's own link to its relay is not reported as a phone.
+    expect(core.bus.getState().relay.detail).toMatch(/no phone has reached it yet/);
+    await core.command('relay.configure', { enabled: false, kind: 'built-in', url: '' });
   });
 });

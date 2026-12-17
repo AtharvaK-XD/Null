@@ -76,6 +76,8 @@ export function pairWithOffer(args: {
   uid?: string;
   connector: RelayConnector;
   onCode?: (sas: string) => void;
+  /** Relay reachability while pairing, so the phone can say when it cannot get through. */
+  onStatus?: (status: LinkStatus, detail?: string) => void;
   timeoutMs?: number;
 }): Promise<PairedVault> {
   const { offer, keys } = args;
@@ -94,13 +96,30 @@ export function pairWithOffer(args: {
       link?.close();
       fn();
     };
-    const timer = setTimeout(() => done(() => reject(new Error('Pairing timed out. Approve the request on the desktop within 3 minutes.'))), args.timeoutMs ?? 180_000);
+    let reached = false;
+    const timer = setTimeout(
+      () =>
+        done(() =>
+          reject(
+            new Error(
+              reached
+                ? 'Pairing timed out. Approve the request on the desktop within 3 minutes.'
+                : `Could not reach the relay at ${offer.anon ? 'Supabase' : offer.relay}. The phone must be on the same Wi-Fi or Tailscale network as the desktop, and the desktop's firewall must allow the port.`,
+            ),
+          ),
+        ),
+      args.timeoutMs ?? 180_000,
+    );
     const body: PairRequestBody = { deviceId, name: args.name, platform: args.platform, ...id, ...(args.uid ? { uid: args.uid } : {}) };
     const sendRequest = () => link?.send(makeFrame(key, { kind: 'pair.request', from: deviceId, to: 'core' }, body));
 
     link = args.connector(pairRoom(offer.room), {
-      onStatus: (s) => {
-        if (s === 'online') sendRequest();
+      onStatus: (s, detail) => {
+        args.onStatus?.(s, detail);
+        if (s === 'online') {
+          reached = true;
+          sendRequest();
+        }
       },
       onFrame: (f) => {
         if (f.to !== deviceId || f.from !== 'core') return;

@@ -15,6 +15,9 @@ interface SessionState {
   link: LinkState;
   linkDetail: string | null;
   sas: string | null;
+  /** Relay reachability during pairing, and the address being tried. */
+  pairLink: LinkState | null;
+  pairRelay: string | null;
   error: string | null;
   client: RemoteClient | null;
   vault: PairedVault | null;
@@ -25,6 +28,8 @@ export const useSession = create<SessionState>(() => ({
   link: 'connecting',
   linkDetail: null,
   sas: null,
+  pairLink: null,
+  pairRelay: null,
   error: null,
   client: null,
   vault: null,
@@ -93,11 +98,11 @@ export async function pair(code: string, deviceName: string): Promise<void> {
     return set({ error: 'That is not a Null pairing code.' });
   }
   if (Date.now() > offer.exp) return set({ error: 'This code has expired. Make a new one on the desktop (Devices → Show code).' });
-  set({ phase: 'pairing', error: null, sas: null });
+  set({ phase: 'pairing', error: null, sas: null, pairLink: 'connecting', pairRelay: offer.anon ? 'Supabase' : offer.relay });
   let aborted = false;
   cancelPairing = () => {
     aborted = true;
-    set({ phase: 'unpaired', sas: null });
+    set({ phase: 'unpaired', sas: null, pairLink: null });
   };
   try {
     const keys = await deviceKeys();
@@ -111,12 +116,15 @@ export async function pair(code: string, deviceName: string): Promise<void> {
       connector,
       ...(uid ? { uid } : {}),
       onCode: (sas) => set({ sas }),
+      onStatus: (s) => {
+        if (!aborted) set({ pairLink: s });
+      },
     });
     if (aborted) return;
     await secure.set(VAULT, JSON.stringify(vault));
     attach(vault, keys, connector);
   } catch (e) {
-    if (!aborted) set({ phase: 'unpaired', sas: null, error: e instanceof Error ? e.message : String(e) });
+    if (!aborted) set({ phase: 'unpaired', sas: null, pairLink: null, error: e instanceof Error ? e.message : String(e) });
   } finally {
     cancelPairing = null;
   }

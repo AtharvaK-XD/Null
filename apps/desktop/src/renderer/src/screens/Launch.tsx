@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { PROVIDER_META } from '@null/protocol';
 import { bridge } from '../bridge';
-import { Button, Field, Select, Textarea, run, useNullShallow } from '../ui';
+import { Button, MOD, Field, Select, Textarea, run, useNullShallow } from '../ui';
 
 /** ⌘K: start a run with any agent, against any workspace. */
 export function Launch({ onClose, onStarted }: { onClose: () => void; onStarted: (runId: string) => void }) {
@@ -76,7 +76,7 @@ export function Launch({ onClose, onStarted }: { onClose: () => void; onStarted:
             Esc
           </Button>
           <Button tone="primary" disabled={!agentId || !prompt.trim() || busy} onClick={() => void start()}>
-            Start ⌘↵
+            Start {MOD}↵
           </Button>
         </div>
       </div>

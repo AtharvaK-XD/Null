@@ -3,7 +3,7 @@ import { VaultScene, VaultAudio, type QualityTierName } from '@null/scene';
 import { COLORS, fmtTokens, fmtUsd } from '@null/protocol';
 import { liveRuns, pendingApprovals, systemThroughput } from '@null/state';
 import { bridge } from './bridge';
-import { Button, cx, useNull } from './ui';
+import { Button, MOD, PLATFORM, cx, useNull } from './ui';
 import { Inspector } from './screens/Inspector';
 import { Approvals } from './screens/Approvals';
 import { Agents } from './screens/Agents';
@@ -196,6 +196,8 @@ function ShotButtons({ shot, setShot }: { shot: string; setShot: (s: string) => 
   );
 }
 
+const OVERLAY_INSET = PLATFORM === 'win32' || PLATFORM === 'linux' ? 150 : 0;
+
 function TopBar({ status, onLaunch }: { status: string; onLaunch: () => void }) {
   const live = useNull((s) => liveRuns(s).length);
   const queued = useNull((s) => s.heartbeat?.queued ?? 0);
@@ -227,8 +229,9 @@ function TopBar({ status, onLaunch }: { status: string; onLaunch: () => void }) 
       {sim && <span className="rounded border border-sim/40 px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.14em] text-sim">SIMULATED DATA</span>}
       <div className="flex-1" />
       <span className="font-mono text-[10px] tracking-[0.12em] text-ink-3 uppercase">relay {relay}</span>
-      <Button tone="primary" className="mr-28" onClick={onLaunch}>
-        Launch ⌘K
+      {/* Windows/Linux draw the native window buttons (≈138px) over the top-right corner. */}
+      <Button tone="primary" style={{ marginRight: OVERLAY_INSET }} onClick={onLaunch}>
+        Launch {MOD}K
       </Button>
     </header>
   );

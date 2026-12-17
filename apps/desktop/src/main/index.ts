@@ -49,7 +49,8 @@ function createWindow(): BrowserWindow {
     title: 'Null',
     show: false,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
-    titleBarOverlay: process.platform === 'darwin' ? false : { color: '#050506', symbolColor: '#8A8782', height: 36 },
+    // Same height as the renderer's 48px top bar, so the native buttons line up with it.
+    titleBarOverlay: process.platform === 'darwin' ? false : { color: '#050506', symbolColor: '#8A8782', height: 48 },
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,

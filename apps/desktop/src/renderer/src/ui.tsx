@@ -107,3 +107,9 @@ export async function run<T>(p: Promise<{ ok: boolean; data?: unknown; error?: {
   }
   return (r.data ?? null) as T | null;
 }
+
+/** Host platform: 'darwin' | 'win32' | 'linux' in the desktop app, a guess in a plain browser. */
+export const PLATFORM: string =
+  (window as unknown as { nullDesktop?: { platform?: string } }).nullDesktop?.platform ?? (/mac/i.test(navigator.platform) ? 'darwin' : 'web');
+/** Shortcut modifier as people expect to read it on this platform. */
+export const MOD = PLATFORM === 'darwin' ? '⌘' : 'Ctrl ';

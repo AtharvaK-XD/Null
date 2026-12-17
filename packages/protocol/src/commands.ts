@@ -65,8 +65,10 @@ export const COMMANDS = {
     cap: 'admin',
     schema: z.object({
       enabled: z.boolean(),
-      kind: z.enum(['null-relay', 'supabase']).default('null-relay'),
+      kind: z.enum(['null-relay', 'supabase', 'built-in']).default('null-relay'),
       url: z.string().max(500).default(''),
+      /** built-in only: the port this desktop listens on (url is the address phones use). */
+      port: z.number().int().min(0).max(65535).optional(),
       anonKey: z.string().max(2000).optional(),
     }),
   },

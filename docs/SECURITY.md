@@ -36,7 +36,8 @@ Agents read repository content, web pages and tool output that may contain instr
 - **Revoke** removes the device locally, tells it to disconnect, and (on Supabase) removes its channel access.
 - **Key storage.** The core's keys are in `identity.json` (mode `0600`) in its data directory; its Supabase session is in `supabase-session.json` (`0600`). Phones keep keys in the Keychain/Keystore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`). The web preview falls back to `localStorage`: don't pair a real desktop from a shared browser.
 - **Supabase.** Apps use only the anon/publishable key; the desktop refuses a `service_role` key. RLS allows a vault's channel only to its owner and approved members. The pairing channel is open to any signed-in user who knows the room id, which only travels inside the QR code, and every frame on it is sealed with the pairing secret.
-- **Transport.** Phones refuse plain `ws://` relays on public addresses; put `null-relay` behind TLS (`wss://`). The relay limits message size, peers per room and frames per connection.
+- **Transport.** Phones refuse plain `ws://` relays on public addresses (they accept `ws://` only for loopback, RFC 1918 LAN ranges and Tailscale's 100.64.0.0/10); put `null-relay` behind TLS (`wss://`). The relay limits message size, peers per room and frames per connection.
+- **Built-in relay.** When the desktop hosts the relay ("This PC"), it listens only on the address picked in Devices (for example the Tailscale interface), not on every adapter, and logs connecting IPs, never room ids or frames. Anyone who can reach that address and port can connect, but without a room id (128 random bits, only in the pairing QR) and the session keys they cannot join your rooms usefully or read anything.
 
 Known gaps:
 

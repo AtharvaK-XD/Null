@@ -29,7 +29,7 @@ import { AntigravityAdapter } from './providers/antigravity/adapter';
 import { SimAdapter } from './providers/sim/adapter';
 import type { McpInjection, ProviderAdapter, ProviderCapabilities } from './providers/types';
 import { runScenario } from './sim/scenarios';
-import { RelayBridge, type BackendFactory, type RelayConfig } from './relay/bridge';
+import { localAddresses, RelayBridge, type BackendFactory, type LocalAddress, type RelayConfig } from './relay/bridge';
 import { nowIso, uuid } from './util';
 
 export interface CoreConfig {
@@ -327,7 +327,7 @@ export class NullCore {
         return null;
       case 'relay.configure': {
         const a = p as CommandPayload<'relay.configure'>;
-        await this.relay.configure({ enabled: a.enabled, kind: a.kind, url: a.url, ...(a.anonKey ? { anonKey: a.anonKey } : {}) });
+        await this.relay.configure({ enabled: a.enabled, kind: a.kind, url: a.url, ...(a.anonKey ? { anonKey: a.anonKey } : {}), ...(a.port !== undefined ? { port: a.port } : {}) });
         return this.relay.config;
       }
       case 'snapshot.get':
@@ -359,14 +359,14 @@ export class NullCore {
     workspaces: Workspace[];
     settings: Settings;
     models: ReturnType<ModelRegistry['list']>;
-    relay: { config: RelayConfig; identity: RelayBridge['identity'] };
+    relay: { config: RelayConfig; identity: RelayBridge['identity']; hosting: RelayBridge['hosting']; addresses: LocalAddress[] };
   } {
     return {
       state: this.bus.getState(),
       workspaces: this.workspaces(),
       settings: this.settings,
       models: this.models.list(),
-      relay: { config: this.relay.config, identity: this.relay.identity },
+      relay: { config: this.relay.config, identity: this.relay.identity, hosting: this.relay.hosting, addresses: localAddresses() },
     };
   }
 

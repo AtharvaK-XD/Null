@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Clipboard from 'expo-clipboard';
@@ -12,6 +12,15 @@ export function Pair() {
   const phase = useSession((s) => s.phase);
   const sas = useSession((s) => s.sas);
   const error = useSession((s) => s.error);
+  const pairLink = useSession((s) => s.pairLink);
+  const pairRelay = useSession((s) => s.pairRelay);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (phase !== 'pairing' || pairLink === 'online') return;
+    const t = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(t);
+  }, [phase, pairLink]);
   const [code, setCode] = useState('');
   const [name, setName] = useState(Platform.OS === 'ios' ? 'iPhone' : Platform.OS === 'android' ? 'Android' : 'Browser');
   const [scanning, setScanning] = useState(false);
@@ -24,16 +33,28 @@ export function Pair() {
   };
 
   if (phase === 'pairing') {
+    const reached = pairLink === 'online';
     return (
       <View style={st.center}>
-        <Label>Compare with your desktop</Label>
-        <Text style={st.sas} accessibilityLabel={`Code ${sas?.split('').join(' ') ?? ''}`}>
+        <Label>{reached ? 'Compare with your desktop' : 'Reaching your desktop'}</Label>
+        <Text style={[st.sas, !reached && { opacity: 0.25 }]} accessibilityLabel={`Code ${sas?.split('').join(' ') ?? ''}`}>
           {sas ?? '······'}
         </Text>
+        <View style={st.status}>
+          <View style={[st.dot, { backgroundColor: reached ? T.ok : pairLink === 'offline' ? T.bad : T.sodium }]} />
+          <Text style={st.statusText}>
+            {reached ? 'Connected to the relay' : pairLink === 'offline' ? "Can't reach the relay. Retrying…" : 'Connecting to the relay…'}
+          </Text>
+        </View>
+        <Mono style={{ marginTop: 6, textAlign: 'center' }}>{pairRelay}</Mono>
         <Text style={st.copy}>
-          The desktop shows a request from “{name}”. Approve it only if both screens show this same code. If they differ, reject it: someone else may be trying to pair.
+          {reached
+            ? `The desktop now shows a request from “${name}”. Approve it only if both screens show this same code. If they differ, reject it: someone else may be trying to pair.`
+            : slow
+              ? 'Still not through. Check that this phone is on the same Wi-Fi as the desktop (or both are on Tailscale), and that the desktop firewall allows Null. Opening the address above in the phone browser with http:// should show “Upgrade Required”.'
+              : 'The desktop will show this code once the phone gets through.'}
         </Text>
-        <Mono style={{ marginTop: 18 }}>waiting for approval…</Mono>
+        {reached && <Mono style={{ marginTop: 18 }}>waiting for approval…</Mono>}
         <Button title="Cancel" tone="ghost" onPress={abortPairing} style={{ marginTop: 24 }} />
       </View>
     );
@@ -104,7 +125,10 @@ const st = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 },
   logo: { color: T.xenon, fontSize: 44, fontWeight: '200', letterSpacing: 16 },
   tag: { color: T.ink2, fontSize: 14, marginTop: -8, marginBottom: 8 },
-  copy: { color: T.ink2, fontSize: 13.5, lineHeight: 20 },
+  copy: { color: T.ink2, fontSize: 13.5, lineHeight: 20, marginTop: 14 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  statusText: { color: T.ink, fontSize: 14 },
   sas: { color: T.xenon, fontFamily: T.mono, fontSize: 46, letterSpacing: 12, marginVertical: 18 },
   camera: { height: 260, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' },
   reticle: { position: 'absolute', left: '20%', right: '20%', top: '15%', bottom: '15%', borderWidth: 2, borderColor: 'rgba(244,241,234,0.7)', borderRadius: 14 },

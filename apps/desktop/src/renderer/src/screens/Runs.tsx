@@ -1,6 +1,6 @@
 import { fmtDuration, fmtTokens, isTerminal } from '@null/protocol';
 import { subtreeTokens, type RunView } from '@null/state';
-import { Empty, Panel, ProviderTag, StateBadge, cx, useNull, useNullShallow } from '../ui';
+import { Empty, MOD, Panel, ProviderTag, StateBadge, cx, useNull, useNullShallow } from '../ui';
 
 /** Every run as a tree, newest first. */
 export function Runs({ selectedRunId, onSelect }: { selectedRunId: string | null; onSelect: (id: string) => void }) {
@@ -14,7 +14,7 @@ export function Runs({ selectedRunId, onSelect }: { selectedRunId: string | null
   );
   return (
     <Panel className="h-full" title="Runs" right={<span className="font-mono text-[10px] text-ink-3">{roots.length} trees</span>}>
-      {roots.length === 0 && <Empty>No runs yet. Press ⌘K to launch one, or start a simulator scenario in Health.</Empty>}
+      {roots.length === 0 && <Empty>No runs yet. Press {MOD}K to launch one, or start a simulator scenario in Health.</Empty>}
       <div className="py-1">
         {roots.map((id) => (
           <RunRow key={id} id={id} depth={0} selectedRunId={selectedRunId} onSelect={onSelect} />

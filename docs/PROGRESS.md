@@ -7,8 +7,8 @@ Updated 2026-12-17. Status words: **done** (built and verified), **partial** (wo
 - `packages/protocol` — 9 tests pass.
 - `packages/state` — 5 tests pass.
 - `packages/crypto` — 7 tests pass (sign/verify, session keys, sealed frames, tamper and wrong-key rejection, offers, SAS).
-- `packages/relay` — 3 tests pass against a real `null-relay` WebSocket server (room isolation, ciphertext only, join validation, room limits).
-- `packages/core` — 48 tests pass (parsers, 25+ policy cases, direct runs, approvals, delegation storms, budgets, a real git mission with worktrees/merge/tests, IPC auth, crash recovery, and relay: pairing with SAS, state mirroring, signed commands, forged/replayed commands, capability limits, the biometric rule, revoke, restart, and one run through a real relay socket).
+- `packages/relay` — 4 tests pass against a real `null-relay` WebSocket server (room isolation, ciphertext only, join validation, room limits, connection events that never include room ids).
+- `packages/core` — 51 tests pass (parsers, 25+ policy cases, direct runs, approvals, delegation storms, budgets, a real git mission with worktrees/merge/tests, IPC auth, crash recovery, and relay: pairing with SAS, state mirroring, signed commands, forged/replayed commands, capability limits, the biometric rule, revoke, restart, one run through a real relay socket, and the built-in relay: pairing through it, a taken port, binding only to the chosen address).
 - `supabase/tests/run.sh` — the relay migration applied to Postgres 16 with stubbed `auth`/`realtime` schemas; 15 RLS checks pass (strangers cannot claim, join or read; unpaired phones only reach the pairing channel; revoke removes access).
 - All eight workspace packages typecheck under `strict` + `noUncheckedIndexedAccess`.
 - Headless core ran every simulator scenario; `full-house` with approvals, delegation, rate limits and queueing.
@@ -16,6 +16,7 @@ Updated 2026-12-17. Status words: **done** (built and verified), **partial** (wo
 - **Real Electron build** under Xvfb: core in a utilityProcess, MessagePort connected, `node:sqlite` working, vault rendered (`docs/screenshots/electron-idle.png`).
 - **Packaged Linux app** (`electron-builder --dir`): boots from its asar with no `node_modules`, core online.
 - **Desktop ↔ phone, live**: desktop Devices screen + headless core + `null-relay` + a scripted phone: QR code, matching 6-digit codes on both sides, approval, live state (`docs/screenshots/devices-*.png`).
+- **Built-in relay ("This PC")**: in the renderer against a headless core, turned on from Devices, a scripted phone paired through it (codes matched), and a connection from another address showed up as "last outside connection". The phone web build shows "Connecting… / Can't reach the relay / Connected to the relay" while pairing; a rejection from the desktop reaches it.
 - **Mobile web export** (`expo export --platform web`) paired with a real core over a real relay in a phone-sized Playwright browser; the vault, runs, run detail, inbox, launch and ledger all render live data, and a deny sent from the phone resolved the approval in the core (`docs/screenshots/mobile-*.png`).
 
 Not verified here: real Claude Code / Gemini CLI runs (no signed-in CLI in the build environment), native iOS/Android builds (Xcode/Android SDK not available; only the web export was run), the Supabase transport against a live project (`*.supabase.co` is unreachable from the build network), GPU frame rates, macOS/Windows packaging (configured in CI, not run here).

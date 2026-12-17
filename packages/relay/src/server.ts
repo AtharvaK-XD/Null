@@ -1,3 +1,4 @@
+import type { IncomingMessage } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { ROOM_RE, isFrame } from './transport';
 
@@ -9,7 +10,18 @@ export interface RelayServerOptions {
   maxPeersPerRoom?: number;
   /** Frames per connection per 10 s window. */
   rateLimit?: number;
+  /**
+   * Connection activity, for logs and the desktop's Devices screen. Carries the
+   * peer's IP and room size only, never room ids or frames.
+   */
+  onEvent?: (e: RelayServerEvent) => void;
 }
+
+export type RelayServerEvent =
+  | { type: 'connect'; ip: string }
+  | { type: 'join'; ip: string; peers: number }
+  | { type: 'leave'; ip: string; peers: number }
+  | { type: 'reject'; ip: string; reason: string };
 
 /**
  * Self-hostable Null relay: a dumb broadcast hub. It never sees plaintext —
@@ -31,7 +43,19 @@ export function createRelayServer(opts: RelayServerOptions): RelayServer {
   const limit = opts.rateLimit ?? 400;
   const maxPeers = opts.maxPeersPerRoom ?? 16;
 
-  wss.on('connection', (ws: WebSocket) => {
+  const emit = (e: RelayServerEvent) => {
+    try {
+      opts.onEvent?.(e);
+    } catch {
+      /* a logger must never take the relay down */
+    }
+  };
+  // Without a listener, a socket error after startup would crash the host process.
+  wss.on('error', (err) => emit({ type: 'reject', ip: '-', reason: err.message }));
+
+  wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+    const ip = (req.socket.remoteAddress ?? '?').replace(/^::ffff:/, '');
+    emit({ type: 'connect', ip });
     let room: string | null = null;
     let count = 0;
     let windowStart = Date.now();
@@ -53,6 +77,7 @@ export function createRelayServer(opts: RelayServerOptions): RelayServer {
         count = 0;
       }
       if (++count > limit) {
+        emit({ type: 'reject', ip, reason: 'rate limited' });
         ws.close(4429, 'rate limited');
         return;
       }
@@ -60,16 +85,19 @@ export function createRelayServer(opts: RelayServerOptions): RelayServer {
       try {
         msg = JSON.parse(String(raw)) as typeof msg;
       } catch {
+        emit({ type: 'reject', ip, reason: 'bad json' });
         ws.close(4400, 'bad json');
         return;
       }
       if (!room) {
         if (msg.op !== 'join' || typeof msg.room !== 'string' || !ROOM_RE.test(msg.room)) {
+          emit({ type: 'reject', ip, reason: 'bad join' });
           ws.close(4400, 'join first');
           return;
         }
         const set = rooms.get(msg.room) ?? new Set<WebSocket>();
         if (set.size >= maxPeers) {
+          emit({ type: 'reject', ip, reason: 'room full' });
           ws.send(JSON.stringify({ op: 'error', error: 'room full' }));
           ws.close(4409, 'room full');
           return;
@@ -79,6 +107,7 @@ export function createRelayServer(opts: RelayServerOptions): RelayServer {
         room = msg.room;
         clearTimeout(joinTimer);
         ws.send(JSON.stringify({ op: 'joined', peers: set.size }));
+        emit({ type: 'join', ip, peers: set.size });
         return;
       }
       if (msg.op !== 'frame' || !isFrame(msg.frame)) return;
@@ -93,6 +122,7 @@ export function createRelayServer(opts: RelayServerOptions): RelayServer {
       const set = rooms.get(room);
       set?.delete(ws);
       if (set && set.size === 0) rooms.delete(room);
+      emit({ type: 'leave', ip, peers: set?.size ?? 0 });
     });
   });
 
@@ -105,8 +135,10 @@ export function createRelayServer(opts: RelayServerOptions): RelayServer {
       }),
     stats: () => ({ rooms: rooms.size, peers: [...rooms.values()].reduce((a, s) => a + s.size, 0) }),
     ready: new Promise((resolve, reject) => {
-      wss.once('error', reject);
+      const fail = (err: Error) => reject(err);
+      wss.once('error', fail);
       wss.once('listening', () => {
+        wss.off('error', fail);
         const addr = wss.address();
         if (typeof addr === 'object' && addr) server.port = addr.port;
         resolve(server);

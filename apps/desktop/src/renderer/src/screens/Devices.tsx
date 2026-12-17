@@ -4,11 +4,24 @@ import { fmtDuration } from '@null/protocol';
 import { bridge } from '../bridge';
 import { Button, Empty, Field, Input, Panel, Select, cx, run, useNull, useNullShallow } from '../ui';
 
-type RelayKind = 'null-relay' | 'supabase';
-interface RelayInfo {
-  config: { enabled: boolean; kind: RelayKind; url: string; anonKey?: string };
-  identity: { id: string; name: string; fingerprint: string };
+type RelayKind = 'built-in' | 'null-relay' | 'supabase';
+interface LocalAddress {
+  address: string;
+  iface: string;
+  kind: 'tailscale' | 'lan' | 'virtual';
 }
+interface RelayInfo {
+  config: { enabled: boolean; kind: RelayKind; url: string; anonKey?: string; port?: number };
+  identity: { id: string; name: string; fingerprint: string };
+  hosting: { port: number; lastOutside: { ip: string; at: string } | null } | null;
+  addresses: LocalAddress[];
+}
+
+const ADDRESS_LABEL: Record<LocalAddress['kind'], string> = { tailscale: 'Tailscale · works anywhere', lan: 'same Wi-Fi / LAN', virtual: 'virtual adapter · this PC only' };
+
+/** The kind to show first: what is saved, or the built-in relay for a fresh install. */
+const initialKind = (r: RelayInfo | null): RelayKind => (r && (r.config.enabled || r.config.url) ? r.config.kind : 'built-in');
+const hostOf = (url: string): string => /^wss?:\/\/([^:/]+)/.exec(url)?.[1] ?? '';
 
 const CAPS = [
   { id: 'observe', label: 'Observe', hint: 'See runs, tokens and the vault' },
@@ -24,8 +37,10 @@ export function Devices() {
   const pairing = useNullShallow((s) => s.pairing);
   const devices = useNullShallow((s) => s.devices);
   const [info, setInfo] = useState<RelayInfo | null>((bridge.snapshot as unknown as { relay?: RelayInfo })?.relay ?? null);
-  const [kind, setKind] = useState<RelayKind>(info?.config.kind ?? 'null-relay');
-  const [url, setUrl] = useState(info?.config.url ?? '');
+  const [kind, setKind] = useState<RelayKind>(initialKind(info));
+  const [url, setUrl] = useState(info?.config.kind === 'built-in' ? '' : (info?.config.url ?? ''));
+  const [address, setAddress] = useState(info?.config.kind === 'built-in' ? hostOf(info.config.url) : '');
+  const [port, setPort] = useState(String(info?.config.port ?? 7800));
   const [anonKey, setAnonKey] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [offer, setOffer] = useState<{ code: string; svg: string; expiresAt: number } | null>(null);
@@ -45,9 +60,14 @@ export function Devices() {
   };
   useEffect(() => {
     void refresh().then((r) => {
-      if (r) {
-        setKind(r.config.kind);
+      if (!r) return;
+      setKind(initialKind(r));
+      if (r.config.kind === 'built-in') {
+        setAddress(hostOf(r.config.url) || r.addresses[0]?.address || '');
+        setPort(String(r.config.port ?? 7800));
+      } else {
         setUrl(r.config.url);
+        setAddress(r.addresses[0]?.address ?? '');
       }
     });
   }, []);
@@ -59,9 +79,19 @@ export function Devices() {
   const pending = useMemo(() => Object.entries(pairing), [pairing]);
   const list = useMemo(() => Object.entries(devices).sort(([, a], [, b]) => Number(a.revoked) - Number(b.revoked) || a.name.localeCompare(b.name)), [devices]);
 
+  const portNum = Number(port);
+  const builtInUrl = address && Number.isInteger(portNum) ? `ws://${address}:${portNum}` : '';
+  const target = kind === 'built-in' ? builtInUrl : url.trim();
+
   const save = async (enabled: boolean) => {
     setMsg(null);
-    const payload = { enabled, kind, url: url.trim(), ...(kind === 'supabase' && anonKey.trim() ? { anonKey: anonKey.trim() } : {}) };
+    const payload = {
+      enabled,
+      kind,
+      url: target,
+      ...(kind === 'built-in' ? { port: portNum } : {}),
+      ...(kind === 'supabase' && anonKey.trim() ? { anonKey: anonKey.trim() } : {}),
+    };
     const r = await run(bridge.command('relay.configure', payload), setMsg);
     if (r !== null) {
       setAnonKey('');
@@ -107,23 +137,49 @@ export function Devices() {
         <section className="space-y-2.5">
           <span className="label">Relay</span>
           <p className="text-[11px] leading-relaxed text-ink-3">
-            Your phone reaches this desktop through a relay. Everything is end-to-end encrypted; the relay only forwards ciphertext. Run <span className="font-mono text-ink-2">null-relay</span> yourself
-            (behind wss://) or use a Supabase project with the Null migration applied.
+            Your phone reaches this desktop through a relay. Everything is end-to-end encrypted; the relay only forwards ciphertext. <span className="text-ink-2">This PC</span> runs the relay inside
+            Null: pick the address your phone can reach. Or point at your own <span className="font-mono text-ink-2">null-relay</span> (behind wss://), or a Supabase project with the Null migration
+            applied.
           </p>
           <div className="grid grid-cols-[130px_1fr] gap-2">
             <Select value={kind} onChange={(e) => setKind(e.target.value as RelayKind)}>
+              <option value="built-in">This PC</option>
               <option value="null-relay">null-relay</option>
               <option value="supabase">Supabase</option>
             </Select>
-            <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={kind === 'supabase' ? 'https://<project>.supabase.co' : 'wss://relay.example.com'} />
+            {kind === 'built-in' ? (
+              <div className="grid grid-cols-[1fr_76px] gap-2">
+                <Select value={address} onChange={(e) => setAddress(e.target.value)}>
+                  {!info?.addresses.length && <option value="">No network found</option>}
+                  {address && !info?.addresses.some((a) => a.address === address) && <option value={address}>{address} · saved</option>}
+                  {info?.addresses.map((a) => (
+                    <option key={a.address} value={a.address}>
+                      {a.address} · {ADDRESS_LABEL[a.kind]} ({a.iface})
+                    </option>
+                  ))}
+                </Select>
+                <Input value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, '').slice(0, 5))} placeholder="7800" aria-label="Port" />
+              </div>
+            ) : (
+              <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={kind === 'supabase' ? 'https://<project>.supabase.co' : 'wss://relay.example.com'} />
+            )}
           </div>
+          {kind === 'built-in' && (
+            <div className="space-y-1 text-[11px] leading-relaxed text-ink-3">
+              <p>
+                Phones will connect to <span className="font-mono text-ink-2">{builtInUrl || '—'}</span>. Use the Tailscale address if your phone has Tailscale; otherwise the phone must be on the same
+                Wi-Fi (guest networks and some hotspots block this).
+              </p>
+              <p>The first time, Windows asks whether Null may accept network connections: allow it on private networks. Stop any null-relay you started in a terminal first, or use another port.</p>
+            </div>
+          )}
           {kind === 'supabase' && (
             <Field label="Anon / publishable key" hint="Never paste the service_role key. Null refuses it.">
               <Input type="password" value={anonKey} onChange={(e) => setAnonKey(e.target.value)} placeholder={info?.config.anonKey ? 'saved — leave blank to keep' : 'eyJ… or sb_publishable_…'} autoComplete="off" />
             </Field>
           )}
           <div className="flex gap-2">
-            <Button tone="primary" disabled={!url.trim()} onClick={() => void save(true)}>
+            <Button tone="primary" disabled={!target || (kind === 'built-in' && !(portNum >= 1024 && portNum <= 65535))} onClick={() => void save(true)}>
               {enabled ? 'Save & reconnect' : 'Turn on'}
             </Button>
             {enabled && (
@@ -132,7 +188,9 @@ export function Devices() {
               </Button>
             )}
           </div>
-          {relay.detail && relay.state !== 'online' && <div className="font-mono text-[11px] text-ink-3">{relay.detail}</div>}
+          {relay.detail && (relay.state !== 'online' || info?.config.kind === 'built-in') && (
+            <div className={cx('font-mono text-[11px]', relay.state === 'offline' ? 'text-bad' : 'text-ink-3')}>{relay.detail}</div>
+          )}
           {info && (
             <div className="font-mono text-[10.5px] text-ink-3">
               this desktop · {info.identity.name} · key <span className="text-ink-2">{info.identity.fingerprint}</span>

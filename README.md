@@ -22,7 +22,15 @@ A local control room for AI coding agents. Null runs the official CLIs you are a
 
 Prebuilt builds are on the [Releases page](https://github.com/AtharvaK-XD/null/releases): `Null-<version>-android.apk` for the phone (sideload; signed with a debug key), and unsigned desktop installers (`.exe`, `.dmg`, `.AppImage`, `.deb`). Run the Release workflow from the Actions tab (or push a `v*` tag) to build and publish a new one (`.github/workflows/release.yml`).
 
-To pair the phone on your home Wi-Fi without TLS: run the relay on your PC (below), set the relay address in Devices to `ws://<your PC's LAN IP>:7800`, and allow port 7800 through the PC firewall. The APK allows plain `ws://` for this. Everything sent through the relay is still end-to-end encrypted, but use `wss://` for anything outside your own network.
+### Pair your phone
+
+1. On the desktop open **Devices**, keep the relay on **This PC**, and pick an address. Choose the Tailscale one if your phone has Tailscale (works from anywhere); otherwise your Wi-Fi address (the phone must be on the same Wi-Fi). Press **Turn on**, and allow Null through the Windows firewall when asked.
+2. Press **Show code** and scan it with the Null app on the phone.
+3. The phone says **Connected to the relay** and shows a 6-digit code; the desktop shows the same code. Approve only if they match.
+
+If the phone stays on "Connecting to the relay", it cannot reach the PC: check the network (guest Wi-Fi and some hotspots block devices from seeing each other) and the firewall. The Devices screen shows the last outside device that reached the relay, so you can tell which side is failing.
+
+The built-in relay listens only on the address you picked. Plain `ws://` is allowed only on private addresses (LAN and Tailscale); everything through the relay is end-to-end encrypted either way. For a relay on the internet, run `null-relay` behind TLS (`wss://`) or use Supabase.
 
 ## Run it
 

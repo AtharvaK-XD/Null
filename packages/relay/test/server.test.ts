@@ -78,4 +78,21 @@ describe('null-relay server', () => {
     await until(() => s3.includes('room full'));
     for (const l of [l1, l2, l3]) l.close();
   });
+
+  it('reports connections without room ids, and survives a bad client', async () => {
+    const events: string[] = [];
+    const srv = await createRelayServer({ port: 0, host: '127.0.0.1', onEvent: (e) => events.push(JSON.stringify(e)) }).ready;
+    servers.push(srv);
+    const room = b64u(randomBytes(16));
+    const link = nullRelayConnector(`ws://127.0.0.1:${srv.port}`)(room, { onFrame: () => undefined });
+    await until(() => events.some((e) => e.includes('"join"')));
+    const bad = new WebSocket(`ws://127.0.0.1:${srv.port}`);
+    await new Promise((r) => (bad.onopen = r));
+    bad.send('not json');
+    await until(() => events.some((e) => e.includes('"reject"')));
+    link.close();
+    await until(() => events.some((e) => e.includes('"leave"')));
+    expect(events[0]).toBe(JSON.stringify({ type: 'connect', ip: '127.0.0.1' }));
+    expect(events.join('\n')).not.toContain(room);
+  });
 });
