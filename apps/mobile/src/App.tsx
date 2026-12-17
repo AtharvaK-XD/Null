@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { pendingApprovals } from '@null/state';
@@ -43,7 +43,10 @@ function Shell() {
   return (
     <View style={{ flex: 1 }}>
       <View style={st.bar}>
-        <Text style={st.brand}>NULL</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <Image source={require('../assets/mark.png')} style={{ width: 20, height: 20 }} accessibilityIgnoresInvertColors />
+          <Text style={st.brand}>NULL</Text>
+        </View>
         <View style={st.linkPill} accessibilityLabel={`Desktop link ${link}`}>
           <Dot color={LINK_COLOR[link]} size={6} pulse={link === 'connecting'} />
           <Text style={st.link}>{link}</Text>

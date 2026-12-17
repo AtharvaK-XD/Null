@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BrowserWindow, Menu, MessageChannelMain, Tray, app, globalShortcut, nativeImage, session, shell, utilityProcess, type UtilityProcess } from 'electron';
+import appIcon from '../../build/icon.png?asset';
 
 /**
  * Main process: window, tray, shortcuts, CSP, and the core utility process.
@@ -47,6 +48,7 @@ function createWindow(): BrowserWindow {
     minHeight: 700,
     backgroundColor: '#050506',
     title: 'Null',
+    ...(process.platform === 'linux' ? { icon: appIcon } : {}),
     show: false,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
     // Same height as the renderer's 48px top bar, so the native buttons line up with it.

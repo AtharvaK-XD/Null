@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -70,6 +70,7 @@ export function Pair() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled">
+        <Image source={require('../../assets/mark.png')} style={st.mark} accessibilityIgnoresInvertColors />
         <Text style={st.logo}>NULL</Text>
         <Text style={st.tag}>Your agents, from anywhere.</Text>
 
@@ -130,6 +131,7 @@ export function Pair() {
 const st = StyleSheet.create({
   wrap: { padding: 20, gap: 16, paddingTop: 40 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 },
+  mark: { width: 72, height: 72, marginBottom: 14 },
   logo: { color: T.xenon, fontSize: 44, fontWeight: '200', letterSpacing: 16 },
   tag: { color: T.ink2, fontSize: 14, marginTop: -8, marginBottom: 8 },
   copy: { color: T.ink2, fontSize: 13.5, lineHeight: 20, marginTop: 14 },

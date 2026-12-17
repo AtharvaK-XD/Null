@@ -13,6 +13,7 @@ import { Health } from './screens/Health';
 import { Launch } from './screens/Launch';
 import { Runs } from './screens/Runs';
 import { Devices } from './screens/Devices';
+import mark from './assets/mark.png';
 
 export type Screen = 'vault' | 'runs' | 'agents' | 'missions' | 'ledger' | 'devices' | 'health';
 
@@ -212,7 +213,8 @@ function TopBar({ status, onLaunch }: { status: string; onLaunch: () => void }) 
 
   return (
     <header className="drag absolute top-0 right-0 left-0 flex h-12 items-center gap-6 px-5 pl-20">
-      <div className="flex items-baseline gap-2">
+      <div className="flex items-center gap-2.5">
+        <img src={mark} alt="" width={22} height={22} className="pointer-events-none select-none" draggable={false} />
         <span className="text-[17px] font-semibold tracking-[0.32em] text-xenon">NULL</span>
         <span className="font-mono text-[10px] tracking-[0.14em] text-ink-3">BLACK VAULT</span>
       </div>
