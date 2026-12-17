@@ -8,14 +8,14 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#050506",
     "ios": {
-      "bundleIdentifier": "app.null.mobile",
+      "bundleIdentifier": "app.nullapp.mobile",
       "supportsTablet": true,
       "infoPlist": {
         "NSFaceIDUsageDescription": "Null asks for Face ID before you approve a high-risk agent action."
       }
     },
     "android": {
-      "package": "app.null.mobile"
+      "package": "app.nullapp.mobile"
     },
     "web": {
       "output": "single",
