@@ -1,9 +1,15 @@
 name: Release
 
-# Push a tag like v0.1.0 and this builds the phone APK and the desktop
-# installers, then publishes them on a GitHub Release so they can be downloaded
-# directly (no GitHub login, no zip) from a phone or a PC.
+# Builds the phone APK and the desktop installers, then publishes them on a
+# GitHub Release so they can be downloaded directly (no GitHub login, no zip)
+# from a phone or a PC. Run it from the Actions tab with a version (v0.1.0), or
+# push a v* tag.
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, e.g. v0.1.0
+        required: true
   push:
     tags: ['v*']
 
@@ -12,6 +18,7 @@ permissions:
 
 env:
   EXPO_NO_TELEMETRY: '1'
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   apk:
@@ -39,7 +46,7 @@ jobs:
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
       - name: Rename
-        run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "Null-${GITHUB_REF_NAME#v}-android.apk"
+        run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "Null-${TAG#v}-android.apk"
       - uses: actions/upload-artifact@v7
         with:
           name: release-apk
@@ -93,9 +100,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la assets
-          gh release create "$GITHUB_REF_NAME" assets/* \
+          gh release create "$TAG" assets/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Null $GITHUB_REF_NAME" \
+            --target "$GITHUB_SHA" \
+            --title "Null $TAG" \
             --prerelease \
             --notes "Phone: install Null-*-android.apk (allow installs from your browser; debug-key signed, sideload only).
           Desktop: Windows .exe, macOS .dmg, Linux .AppImage / .deb. Builds are unsigned, so Windows SmartScreen / macOS Gatekeeper warn on first launch.
