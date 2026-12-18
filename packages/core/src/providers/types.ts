@@ -124,6 +124,8 @@ export type AdapterEvent =
       tools: string[];
       mcpServers: { name: string; status: string }[];
       permissionMode: string | null;
+      /** Claude Code: where its credentials come from. 'none' means the subscription login. */
+      apiKeySource?: string | null;
     }
   | { kind: 'text.delta'; messageId: string; text: string; parentToolUseId: string | null }
   | { kind: 'thinking.delta'; messageId: string; text: string; parentToolUseId: string | null }
@@ -135,6 +137,8 @@ export type AdapterEvent =
   | { kind: 'subagent.native.stop'; toolUseId: string }
   | { kind: 'usage'; usage: Usage; cumulative: boolean }
   | { kind: 'rate_limit'; resetAt: string | null; message: string }
+  /** The CLI's own report of the plan window: when it resets and whether it is close to the limit. */
+  | { kind: 'plan_window'; resetsAt: string | null; status: 'allowed' | 'warning' | 'rejected'; windowType: string | null }
   | { kind: 'stderr'; line: string }
   | { kind: 'raw'; line: string }
   | {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const ProviderIdSchema = z.enum(['claude-code', 'gemini-cli', 'antigravity', 'anthropic-api', 'gemini-api', 'sim']);
+export const ProviderIdSchema = z.enum(['claude-code', 'gemini-cli', 'antigravity', 'sim']);
 
 export const NULL_TOOLS = [
   'delegate',

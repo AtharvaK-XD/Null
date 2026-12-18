@@ -119,6 +119,9 @@ export class RunManager {
   private queue: { id: string; start: () => void }[] = [];
   private bridges = new Map<string, NullBridge>();
 
+  /** Latest window reset time each CLI reported, by provider. Beats Null's own estimate when present. */
+  readonly planResets = new Map<ProviderId, { resetsAt: string; status: 'allowed' | 'warning' | 'rejected' }>();
+
   constructor(private readonly d: RunManagerDeps) {}
 
   bridgeFor(runId: string): NullBridge | undefined {
@@ -397,6 +400,9 @@ export class RunManager {
       case 'usage':
         this.applyUsage(run, e.usage, e.cumulative ? 'cumulative' : 'message');
         return;
+      case 'plan_window':
+        if (e.resetsAt && (!e.windowType || /five|5/i.test(e.windowType) || run.provider !== 'claude-code')) this.planResets.set(run.provider, { resetsAt: e.resetsAt, status: e.status });
+        return;
       case 'rate_limit':
         run.rateLimitedUntil = e.resetAt;
         bus.emit('run.rate_limited', { resetAt: e.resetAt, message: e.message }, ctx);
@@ -475,10 +481,12 @@ export class RunManager {
   }
 
   private emitUsage(run: LiveRun, delta: Usage): void {
-    const reported = run.costUsd;
-    const estimated = reported === null ? this.d.models.estimateCost(run.provider, run.agent.model, run.cumulative) : null;
-    const costUsd = reported ?? estimated;
-    const costBasis = reported !== null ? 'reported' : estimated !== null ? 'estimated' : 'none';
+    // Plans only: every run spends the user's subscription window, never money. Claude Code still prints
+    // what the run would have cost on the API; Null drops it so no dollar figure ever appears.
+    const reported = null;
+    const estimated = null;
+    const costUsd = null;
+    const costBasis = 'none' as const;
     this.d.bus.emit('run.usage', { delta, cumulative: run.cumulative, costUsd, costBasis }, this.ctx(run));
     if (total(delta) > 0) {
       const minute = new Date().toISOString().slice(0, 16);

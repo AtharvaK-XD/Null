@@ -36,8 +36,9 @@ export function Approvals({ beside = false }: { beside?: boolean }) {
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[11.5px] text-sodium">
               <span className="led led-pulse" style={{ color: COLORS.sodium }} />
-              Waiting for you
-              {list.length > 1 && <span className="text-ink-3">{`, ${list.length - 1} more queued`}</span>}
+              <span>
+                Waiting for you{list.length > 1 && <span className="text-ink-3">{`, ${list.length - 1} more queued`}</span>}
+              </span>
             </div>
             <h2 className="mt-1 truncate text-[16px] font-bold text-ink">
               {a.agentName} wants to use <span className="num font-normal text-xenon">{a.tool}</span>

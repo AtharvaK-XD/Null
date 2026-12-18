@@ -84,6 +84,7 @@ export class ClaudeStreamParser {
             tools: Array.isArray(obj.tools) ? obj.tools.filter((t): t is string => typeof t === 'string') : [],
             mcpServers: mcp,
             permissionMode: str(obj.permissionMode) ?? str(obj.permission_mode),
+            apiKeySource: str(obj.apiKeySource) ?? str(obj.api_key_source),
           });
         } else this.emit({ kind: 'raw', line });
         return;
@@ -146,6 +147,17 @@ export class ClaudeStreamParser {
           else if (d.type === 'thinking_delta' && typeof d.thinking === 'string')
             this.emit({ kind: 'thinking.delta', messageId: mid, text: d.thinking, parentToolUseId: parent });
         }
+        return;
+      }
+      case 'rate_limit_event': {
+        // Claude Code reports the subscription window here: {status, resetsAt (unix seconds), rateLimitType}.
+        const info = isObj(obj.rate_limit_info) ? obj.rate_limit_info : obj;
+        const epoch = num(info.resetsAt) ?? num(info.resets_at);
+        const resetsAt = epoch ? new Date(epoch * (epoch < 1e12 ? 1000 : 1)).toISOString() : null;
+        const raw = str(info.status) ?? 'allowed';
+        const status = raw === 'rejected' ? 'rejected' : raw.includes('warning') ? 'warning' : 'allowed';
+        this.emit({ kind: 'plan_window', resetsAt, status, windowType: str(info.rateLimitType) ?? str(info.rate_limit_type) });
+        if (status === 'rejected') this.emit({ kind: 'rate_limit', resetAt: resetsAt, message: 'Claude plan limit reached' });
         return;
       }
       case 'result': {

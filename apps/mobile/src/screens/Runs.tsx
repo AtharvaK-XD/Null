@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
-import { fmtDuration, fmtTokens, fmtUsd, isTerminal, resolveStateColor } from '@null/protocol';
+import { fmtDuration, fmtTokens, isTerminal, resolveStateColor } from '@null/protocol';
 import { totalTokens } from '@null/state';
 import { Card, Empty, Header, ProviderTag, Segmented, StateBadge, Text } from '../components/ui';
 import { useNullShallow } from '../lib/hooks';
@@ -47,7 +47,6 @@ export function Runs({ onOpen }: { onOpen: (id: string) => void }) {
             </Text>
             <View style={{ flexDirection: 'row', gap: 14 }}>
               <Meta k="Tokens" v={fmtTokens(totalTokens(r.usage))} />
-              {(r.costUsd ?? 0) > 0 && <Meta k="Cost" v={fmtUsd(r.costUsd)} />}
               {r.children.length > 0 && <Meta k="Sub-agents" v={String(r.children.length)} />}
               <Meta k="Time" v={fmtDuration((r.endedAt ? Date.parse(r.endedAt) : now) - Date.parse(r.startedAt ?? r.queuedAt))} />
             </View>

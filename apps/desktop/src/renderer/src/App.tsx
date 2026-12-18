@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { VaultScene, VaultAudio, type QualityTierName } from '@null/scene';
-import { COLORS, fmtTokens, fmtUsd } from '@null/protocol';
+import { COLORS, fmtCountdown, fmtTokens, planWindowStatus } from '@null/protocol';
 import { liveRuns, pendingApprovals, systemThroughput } from '@null/state';
 import { bridge } from './bridge';
 import { Button, MOD, PLATFORM, cx, useNull } from './ui';
@@ -212,7 +212,8 @@ function TopBar({ status, onLaunch }: { status: string; onLaunch: () => void }) 
   const queued = useNull((s) => s.heartbeat?.queued ?? 0);
   const tokens = useNull((s) => s.ledger.totalTokens);
   const real = useNull((s) => s.ledger.realTokens);
-  const cost = useNull((s) => Object.values(s.ledger.byProvider).reduce((a, p) => a + (p?.costUsd ?? 0), 0));
+  const claude = useNull((s) => s.quota['claude-code']);
+  const win = planWindowStatus(claude);
   const tps = useNull((s) => Math.round(systemThroughput(s).total));
   const approvals = useNull((s) => pendingApprovals(s).length);
   const relay = useNull((s) => s.relay.state);
@@ -234,7 +235,19 @@ function TopBar({ status, onLaunch }: { status: string; onLaunch: () => void }) 
           <Readout label="Queued" value={String(queued)} />
           <Readout label="Tokens/s" value={String(tps)} />
           <Readout label="Tokens" value={fmtTokens(tokens)} title={`${fmtTokens(real)} real, ${fmtTokens(tokens - real)} simulated`} />
-          <Readout label="API cost" value={cost === 0 ? '$0.00' : cost < 0.01 ? '<$0.01' : fmtUsd(cost)} title="Metered API usage only. Subscription CLIs report tokens, not dollars." last />
+          <Readout
+            label={win.kind === 'limited' ? 'Claude limit' : 'Claude 5h'}
+            value={win.kind === 'fresh' ? 'Fresh' : fmtCountdown(win.msLeft)}
+            title={
+              win.kind === 'fresh'
+                ? 'No 5-hour window open. Your next Claude run starts one.'
+                : win.kind === 'limited'
+                  ? 'Claude plan limit reached. Runs wait until it resets.'
+                  : `Window resets in ${fmtCountdown(win.msLeft)}. ${fmtTokens(claude?.tokensUsed ?? 0)} tokens used in it.`
+            }
+            accent={win.kind === 'limited' ? COLORS.sodium : undefined}
+            last
+          />
         </div>
       </div>
 
@@ -264,11 +277,11 @@ function TopBar({ status, onLaunch }: { status: string; onLaunch: () => void }) 
   );
 }
 
-function Readout({ label, value, title, last }: { label: string; value: string; title?: string; last?: boolean }) {
+function Readout({ label, value, title, last, accent }: { label: string; value: string; title?: string; last?: boolean; accent?: string }) {
   return (
     <div className={cx('flex min-w-[64px] flex-col justify-center px-3', !last && 'border-r border-black shadow-[1px_0_0_rgba(255,248,236,0.04)]')} title={title}>
       <span className="text-[9.5px] leading-none text-ink-3">{label}</span>
-      <span className="num mt-[3px] text-[13px] leading-none text-xenon" style={{ textShadow: '0 0 8px rgba(244,241,234,0.25)' }}>
+      <span className="num mt-[3px] text-[13px] leading-none text-xenon" style={accent ? { color: accent, textShadow: `0 0 8px ${accent}66` } : { textShadow: '0 0 8px rgba(244,241,234,0.25)' }}>
         {value}
       </span>
     </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { COLORS, fmtDuration, fmtPct, fmtTokens, fmtUsd, isTerminal } from '@null/protocol';
+import { COLORS, fmtDuration, fmtPct, fmtTokens, isTerminal } from '@null/protocol';
 import { contextPct, subtreeTokens, totalTokens, type RunView, type TimelineItem } from '@null/state';
 import { bridge } from '../bridge';
 import { Bar, Button, Panel, ProviderTag, Segmented, StateBadge, Stat, Textarea, useNull, useNullShallow } from '../ui';
@@ -49,7 +49,7 @@ export function Inspector({ runId, onClose, onSelect }: { runId: string; onClose
           <Stat label="Elapsed" value={fmtDuration(elapsed)} sub={`${r.turns} turns`} />
           <Stat label="In / out" value={<span className="text-[14px]">{fmtTokens(r.usage.inputTokens)} / {fmtTokens(r.usage.outputTokens)}</span>} />
           <Stat label="Cache read / write" value={<span className="text-[14px]">{fmtTokens(r.usage.cacheReadTokens)} / {fmtTokens(r.usage.cacheWriteTokens)}</span>} />
-          <Stat label="Cost" value={<span className="text-[14px]">{r.costBasis === 'none' ? '—' : fmtUsd(r.costUsd)}</span>} sub={r.costBasis} />
+          <Stat label="Tool calls" value={<span className="text-[14px]">{r.toolCalls}</span>} sub={r.toolErrors ? `${r.toolErrors} failed` : undefined} />
         </div>
 
         <div className="space-y-1">

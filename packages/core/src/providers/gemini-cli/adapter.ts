@@ -81,7 +81,8 @@ export class GeminiCliAdapter implements ProviderAdapter {
       binary: caps.binary,
       args,
       cwd: input.cwd,
-      env: childEnv(input.env),
+      // Sign in with Google (your Gemini plan), never an API key or Vertex project.
+      env: childEnv({ ...input.env, GOOGLE_GENAI_USE_GCA: 'true' }),
       onStdoutLine: (l) => parser.line(l),
       onStderrLine: (l) => emit({ kind: 'stderr', line: l }),
       keepStdinOpen: false,

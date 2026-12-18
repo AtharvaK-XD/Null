@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { COLORS, fmtTokens, resolveStateColor } from '@null/protocol';
+import { COLORS, fmtCountdown, fmtTokens, planWindowStatus, resolveStateColor } from '@null/protocol';
 import { liveRuns, pendingApprovals, systemThroughput, type NullState } from '@null/state';
 import VaultDom from '../dom/VaultDom';
 import { Card, Dot, Fade, Label, Lamp, Mono, Segmented, StatStrip, StateBadge, tick, Text } from '../components/ui';
@@ -50,7 +50,8 @@ export function Vault({ onOpenRun, onOpenApprovals }: { onOpenRun: (id: string) 
   const approvals = useNull((s) => pendingApprovals(s).length);
   const tps = useNull((s) => systemThroughput(s).total);
   const tokens = useNull((s) => s.ledger.totalTokens);
-  const cost = useNull((s) => Object.values(s.ledger.byProvider).reduce((a, p) => a + (p?.costUsd ?? 0), 0));
+  const claude = useNull((s) => s.quota['claude-code']);
+  const win = planWindowStatus(claude);
   const sim = useNull((s) => !!s.providers.sim?.installed && Object.values(s.runs).some((r) => r.provider === 'sim'));
 
   return (
@@ -70,7 +71,7 @@ export function Vault({ onOpenRun, onOpenApprovals }: { onOpenRun: (id: string) 
             { label: 'Live', value: live.length },
             { label: 'Tokens/s', value: Math.round(tps) },
             { label: 'Tokens', value: fmtTokens(tokens) },
-            { label: 'API cost', value: cost > 0 && cost < 0.01 ? '<$0.01' : `$${cost.toFixed(2)}` },
+            { label: win.kind === 'limited' ? 'Claude limit' : 'Claude 5h', value: win.kind === 'fresh' ? 'Fresh' : fmtCountdown(win.msLeft), accent: win.kind === 'limited' ? T.sodium : undefined },
           ]}
         />
         {approvals > 0 && (

@@ -2,10 +2,12 @@ import { execa } from 'execa';
 import { existsSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { resolveLaunch } from './process';
 
 /** Locate a binary on PATH plus common install dirs (master prompt §14). */
 export function findBinary(names: string[]): string | null {
-  const exts = platform() === 'win32' ? ['.cmd', '.exe', '.bat', ''] : [''];
+  // Prefer a real executable (native installers) over an npm .cmd shim.
+  const exts = platform() === 'win32' ? ['.exe', '.cmd', '.bat'] : [''];
   const dirs = [
     ...(process.env.PATH ?? '').split(delimiter),
     join(homedir(), '.local', 'bin'),
@@ -28,7 +30,8 @@ export function findBinary(names: string[]): string | null {
 
 export async function runCapture(bin: string, args: string[], timeoutMs = 8000): Promise<{ ok: boolean; out: string }> {
   try {
-    const r = await execa(bin, args, { timeout: timeoutMs, reject: false, all: true, env: { ...process.env, NO_COLOR: '1' }, stdin: 'ignore' });
+    const launch = resolveLaunch(bin);
+    const r = await execa(launch.file, [...launch.prefix, ...args], { timeout: timeoutMs, reject: false, all: true, env: { ...process.env, ...launch.env, NO_COLOR: '1' }, stdin: 'ignore' });
     return { ok: r.exitCode === 0, out: String(r.all ?? '') };
   } catch (e) {
     return { ok: false, out: e instanceof Error ? e.message : String(e) };

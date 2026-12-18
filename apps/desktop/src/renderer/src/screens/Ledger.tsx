@@ -1,12 +1,11 @@
 import { useMemo } from 'react';
-import { PROVIDER_META, fmtTokens, fmtUsd, type ProviderId } from '@null/protocol';
+import { COLORS, PLAN_PROVIDERS, PROVIDER_META, fmtCountdown, fmtTokens, planWindowStatus, type ProviderId } from '@null/protocol';
 import { totalTokens } from '@null/state';
 import { Bar, Legend, Panel, ProviderTag, Stat, useNull, useNullShallow } from '../ui';
 
-/** Token and cost ledger. Subscription CLIs are counted in tokens; only metered APIs carry dollars. */
+/** Plan windows and token ledger. Null runs only on subscription plans, so everything is tokens and reset times, never money. */
 export function Ledger() {
   const ledger = useNullShallow((s) => s.ledger);
-  const quota = useNullShallow((s) => s.quota);
   const runs = useNull((s) => s.runs);
   const top = useMemo(
     () =>
@@ -24,17 +23,26 @@ export function Ledger() {
   return (
     <Panel className="h-full" title="Ledger">
       <div className="space-y-5 p-4">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="space-y-2">
+          <Legend>Plan windows</Legend>
+          {PLAN_PROVIDERS.map((p) => (
+            <PlanCard key={p} provider={p} />
+          ))}
+          <p className="text-[11.5px] leading-relaxed text-ink-3">
+            Claude and Antigravity open a window with your first message and reset it 5 hours later. Gemini CLI quotas reset daily at midnight Pacific. Token counts are Null's own tally; the
+            CLIs only say where the limit is once you reach it.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
           <Stat label="All tokens" value={fmtTokens(ledger.totalTokens)} />
           <Stat label="Real" value={fmtTokens(ledger.realTokens)} sub="Simulator excluded" />
-          <Stat label="API cost" value={fmtUsd(entries.reduce((a, [, u]) => a + u.costUsd, 0))} />
         </div>
 
         <div className="space-y-3">
           <Legend>By provider</Legend>
           {entries.length === 0 && <div className="text-[12.5px] text-ink-3">Nothing recorded yet. Usage appears as soon as a run reports tokens.</div>}
           {entries.map(([p, u]) => {
-            const q = quota[p];
             return (
               <div key={p} className="space-y-1">
                 <div className="flex items-baseline justify-between">
@@ -48,15 +56,8 @@ export function Ledger() {
                   <span>In <span className="num text-ink-2">{fmtTokens(u.inputTokens)}</span></span>
                   <span>Out <span className="num text-ink-2">{fmtTokens(u.outputTokens)}</span></span>
                   <span>Cache <span className="num text-ink-2">{fmtTokens(u.cacheReadTokens)}</span></span>
-                  <span className="text-right">{PROVIDER_META[p].billing === 'api' ? <span className="num text-ink-2">{fmtUsd(u.costUsd)}</span> : PROVIDER_META[p].billing === 'subscription' ? 'Subscription' : 'Free'}</span>
+                  <span className="text-right">{PROVIDER_META[p].plan ? 'Plan' : 'Simulated'}</span>
                 </div>
-                {q && (
-                  <div className="text-[11px] text-ink-3">
-                    Window <span className="num">{q.windowStart.slice(11, 16)}–{q.windowEnd.slice(11, 16)}</span>, <span className="num text-ink-2">{fmtTokens(q.tokensUsed)}</span>
-                    {q.limit ? <> of <span className="num">{fmtTokens(q.limit)}</span></> : ' used (no published limit, so this is an estimate)'}
-                    {q.rateLimitedUntil && <span className="text-sodium">. Limited until <span className="num">{q.rateLimitedUntil.slice(11, 16)}</span></span>}
-                  </div>
-                )}
               </div>
             );
           })}
@@ -88,5 +89,43 @@ export function Ledger() {
         </div>
       </div>
     </Panel>
+  );
+}
+
+function PlanCard({ provider }: { provider: ProviderId }) {
+  const q = useNull((s) => s.quota[provider]);
+  const installed = useNull((s) => !!s.providers[provider]?.installed);
+  const meta = PROVIDER_META[provider];
+  const w = planWindowStatus(q);
+  const lamp = w.kind === 'limited' ? COLORS.sodium : w.kind === 'open' ? COLORS.green : COLORS.textTertiary;
+  const span = (meta.plan?.hours ?? 5) * 3600_000;
+  return (
+    <div className={installed ? 'well rounded-[7px] p-3' : 'well rounded-[7px] p-3 opacity-50'}>
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2.5">
+          <span className={w.kind === 'fresh' || !installed ? 'led led-off' : 'led'} style={{ color: lamp }} />
+          <span className="text-[13px] font-bold" style={{ color: meta.accent }}>
+            {meta.label}
+          </span>
+          <span className="text-[11.5px] text-ink-3">{meta.plan?.label}</span>
+        </span>
+        <span className="num text-[12.5px]" style={{ color: w.kind === 'limited' ? COLORS.sodium : undefined }}>
+          {!installed ? 'Not installed' : w.kind === 'fresh' ? 'Fresh' : w.kind === 'limited' ? `Limit hit, resets in ${fmtCountdown(w.msLeft)}` : `Resets in ${fmtCountdown(w.msLeft)}`}
+        </span>
+      </div>
+      {installed && (
+        <>
+          <div className="mt-2.5">
+            <Bar value={w.kind === 'fresh' ? 0 : w.kind === 'limited' ? 1 : q?.limit ? q.tokensUsed / q.limit : 1 - w.msLeft / span} color={w.kind === 'limited' ? COLORS.sodium : meta.accent} />
+          </div>
+          <div className="mt-1.5 flex justify-between text-[11px] text-ink-3">
+            <span>
+              <span className="num text-ink-2">{fmtTokens(q?.tokensUsed ?? 0)}</span> tokens this window{q?.limit ? <> of <span className="num">{fmtTokens(q.limit)}</span></> : ''}
+            </span>
+            <span>{w.kind === 'fresh' ? 'Starts with your next run' : q?.limit ? 'Of your set limit' : 'Bar shows time elapsed'}</span>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

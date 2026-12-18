@@ -33,7 +33,7 @@ export class ClaudeCodeAdapter implements ProviderAdapter {
       permissionPromptTool: hasFlag(h, '--permission-prompt-tool'),
       hooks: hasFlag(h, '--settings'),
       reportsUsage: true,
-      reportsCost: true,
+      reportsCost: false,
       partialMessages: hasFlag(h, '--include-partial-messages'),
       appendSystemPrompt: hasFlag(h, '--append-system-prompt'),
       models: [
@@ -43,8 +43,7 @@ export class ClaudeCodeAdapter implements ProviderAdapter {
       ],
       authState: 'unknown',
       notes: [
-        'Login state is learned from the first run; Null never reads credential files.',
-        'Context windows are seed values — confirm in Settings → Models.',
+        'Runs on your Claude plan login. Null never reads credential files and stops any run that would bill an API key.',
       ],
       rawHelp: h,
     };
@@ -81,7 +80,20 @@ export class ClaudeCodeAdapter implements ProviderAdapter {
     // Without stream-json stdin, the prompt goes as the positional argument.
     if (!caps.multiTurnStdin) args.push(input.prompt.user);
 
-    const parser = new ClaudeStreamParser(emit);
+    // Plans only: if Claude Code says it is billing an API key instead of the user's Claude login,
+    // stop before the first model call finishes and say how to fix it.
+    let stop: (() => void) | null = null;
+    const guarded: Emit = (ev) => {
+      if (ev.kind === 'init' && ev.apiKeySource && ev.apiKeySource !== 'none') {
+        const msg = `Stopped: Claude Code is using an API key (${ev.apiKeySource}) instead of your Claude plan. Remove ANTHROPIC_API_KEY or apiKeyHelper from your Claude settings, run \`claude\` once and sign in with /login.`;
+        emit({ kind: 'stderr', line: msg });
+        emit({ kind: 'parse_error', line: msg, error: 'auth' });
+        stop?.();
+        return;
+      }
+      emit(ev);
+    };
+    const parser = new ClaudeStreamParser(guarded);
     const proc = spawnCli({
       binary: caps.binary,
       args,
@@ -94,6 +106,7 @@ export class ClaudeCodeAdapter implements ProviderAdapter {
       },
       keepStdinOpen: caps.multiTurnStdin,
     });
+    stop = () => void proc.killTree();
     const send = (text: string): void =>
       proc.write(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } }));
     if (caps.multiTurnStdin) send(input.prompt.user);

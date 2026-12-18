@@ -16,7 +16,7 @@ export class AgentRegistry {
         'select v.definition from agents a join agent_versions v on v.agent_id = a.id and v.version = a.current_version where a.deleted_at is null order by a.slug',
       )
       .all() as { definition: string }[];
-    return rows.map((r) => AgentDefinitionSchema.parse(JSON.parse(r.definition)));
+    return rows.map((r) => parseStored(r.definition));
   }
 
   get(id: string, version?: number): AgentDefinition | null {
@@ -27,7 +27,7 @@ export class AgentRegistry {
             .prepare('select v.definition from agents a join agent_versions v on v.agent_id = a.id and v.version = a.current_version where a.id = ? and a.deleted_at is null')
             .get(id)
     ) as { definition: string } | undefined;
-    return row ? AgentDefinitionSchema.parse(JSON.parse(row.definition)) : null;
+    return row ? parseStored(row.definition) : null;
   }
 
   bySlug(slug: string): AgentDefinition | null {
@@ -65,7 +65,15 @@ export class AgentRegistry {
 
   versions(id: string): AgentDefinition[] {
     return (this.db.prepare('select definition from agent_versions where agent_id = ? order by version desc').all(id) as { definition: string }[]).map((r) =>
-      AgentDefinitionSchema.parse(JSON.parse(r.definition)),
+      parseStored(r.definition),
     );
   }
+}
+
+/** Older builds had API providers. Null runs on plans only now, so those agents move to the matching CLI. */
+const MIGRATE: Record<string, string> = { 'anthropic-api': 'claude-code', 'gemini-api': 'gemini-cli' };
+function parseStored(json: string) {
+  const raw = JSON.parse(json) as { provider?: string };
+  if (raw.provider && MIGRATE[raw.provider]) raw.provider = MIGRATE[raw.provider];
+  return AgentDefinitionSchema.parse(raw);
 }

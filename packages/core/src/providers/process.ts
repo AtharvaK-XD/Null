@@ -1,6 +1,47 @@
 import { execa, type ResultPromise } from 'execa';
+import { existsSync, readFileSync } from 'node:fs';
+import { delimiter, dirname, extname, join, resolve } from 'node:path';
 import treeKill from 'tree-kill';
+import { NullError } from '@null/protocol';
 import { LineSplitter } from '../util';
+
+/**
+ * How to launch a CLI without a shell.
+ *
+ * On Windows, npm installs CLIs as `.cmd` shims, which can only run through cmd.exe. Node refuses
+ * arguments with line breaks there (they would allow command injection), and Null passes multi-line
+ * system prompts. So a shim is resolved to the script it wraps and run with node directly: no cmd.exe,
+ * no quoting rules, any argument is safe.
+ */
+export function resolveLaunch(binary: string): { file: string; prefix: string[]; env: Record<string, string> } {
+  const ext = extname(binary).toLowerCase();
+  if (process.platform !== 'win32' || (ext !== '.cmd' && ext !== '.bat')) return { file: binary, prefix: [], env: {} };
+  const dir = dirname(binary);
+  let shim = '';
+  try {
+    shim = readFileSync(binary, 'utf8');
+  } catch {
+    /* handled below */
+  }
+  // npm cmd-shim forms: "%~dp0\node_modules\pkg\cli.js" and "%dp0%\node_modules\pkg\cli.js"
+  const m = /"%~?dp0%?\\?([^"%]+?\.(?:js|mjs|cjs))"/i.exec(shim);
+  const exe = /"%~?dp0%?\\?([^"%]+?\.exe)"/i.exec(shim);
+  if (!m && exe) return { file: resolve(dir, exe[1]!), prefix: [], env: {} };
+  if (!m) {
+    throw new NullError('CLI_NOT_FOUND', `Can't launch ${binary} safely: it is a Windows batch file Null can't unwrap.`, {
+      suggestedActions: ['Install the CLI with npm or its native installer', 'Re-probe'],
+    });
+  }
+  const script = resolve(dir, m[1]!);
+  const local = join(dir, 'node.exe');
+  if (existsSync(local)) return { file: local, prefix: [script], env: {} };
+  for (const d of (process.env.PATH ?? '').split(delimiter)) {
+    const n = join(d, 'node.exe');
+    if (d && existsSync(n)) return { file: n, prefix: [script], env: {} };
+  }
+  // No Node on PATH: Electron can act as Node.
+  return { file: process.execPath, prefix: [script], env: { ELECTRON_RUN_AS_NODE: '1' } };
+}
 
 export interface SpawnedCli {
   pid: number | null;
@@ -24,9 +65,10 @@ export function spawnCli(opts: {
   onStderrLine: (line: string) => void;
   keepStdinOpen: boolean;
 }): SpawnedCli {
-  const child: ResultPromise = execa(opts.binary, opts.args, {
+  const launch = resolveLaunch(opts.binary);
+  const child: ResultPromise = execa(launch.file, [...launch.prefix, ...opts.args], {
     cwd: opts.cwd,
-    env: opts.env,
+    env: { ...opts.env, ...launch.env },
     extendEnv: false,
     shell: false,
     stdin: 'pipe',
@@ -74,6 +116,23 @@ export function spawnCli(opts: {
   };
 }
 
+/**
+ * Variables that would switch a CLI from the user's subscription login to metered API billing.
+ * Null runs on plans only, so these never reach a child process, whatever the caller passes.
+ */
+const BILLING_VARS = [
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_AUTH_TOKEN',
+  'ANTHROPIC_BASE_URL',
+  'CLAUDE_CODE_USE_BEDROCK',
+  'CLAUDE_CODE_USE_VERTEX',
+  'GEMINI_API_KEY',
+  'GOOGLE_API_KEY',
+  'GOOGLE_GENAI_USE_VERTEXAI',
+  'GOOGLE_APPLICATION_CREDENTIALS',
+  'GOOGLE_CLOUD_PROJECT',
+];
+
 /** Minimal environment for child CLIs. */
 export function childEnv(extra: Record<string, string> = {}): Record<string, string> {
   const keep = ['PATH', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'LANG', 'LC_ALL', 'TMPDIR', 'TEMP', 'TMP', 'SYSTEMROOT', 'XDG_CONFIG_HOME', 'SHELL'];
@@ -82,7 +141,9 @@ export function childEnv(extra: Record<string, string> = {}): Record<string, str
     const v = process.env[k];
     if (v) env[k] = v;
   }
-  return { ...env, ...extra };
+  const out: Record<string, string> = { ...env, ...extra };
+  for (const k of BILLING_VARS) delete out[k];
+  return out;
 }
 
 /** Graceful stop: SIGINT → SIGTERM after 5s → tree kill after 10s. */

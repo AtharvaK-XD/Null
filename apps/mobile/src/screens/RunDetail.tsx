@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { fmtPct, fmtTokens, fmtUsd, isTerminal, resolveStateColor } from '@null/protocol';
+import { fmtPct, fmtTokens, isTerminal, resolveStateColor } from '@null/protocol';
 import { contextPct, totalTokens, type TimelineItem } from '@null/state';
 import { Bar, Button, Card, Code, Field, Label, Mono, ProviderTag, Readout, StateBadge, Well, tick, Text } from '../components/ui';
 import { command, useNull, useNullShallow } from '../lib/hooks';
@@ -93,7 +93,7 @@ export function RunDetail({ runId, onClose, onOpen }: { runId: string; onClose: 
         <Card accent={resolveStateColor(r.state, r.provider)} style={{ gap: 12, paddingLeft: 16 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Readout label="Tokens" value={fmtTokens(totalTokens(r.usage))} />
-            <Readout label="Cost" value={r.costBasis === 'none' ? '—' : fmtUsd(r.costUsd)} />
+            <Readout label="Tool calls" value={r.toolCalls} />
             <Readout label="Tokens/s" value={Math.round(r.tps)} />
           </View>
           <Mono style={{ fontSize: 12 }}>

@@ -38,7 +38,6 @@ export const COLORS = {
   claude: '#E2774A',
   gemini: '#7FA8FF',
   antigravity: '#B8F2CF',
-  api: '#C7A6FF',
   sim: '#7CFF6B',
   red: '#FF3B30',
   green: '#3DDC84',
@@ -47,25 +46,35 @@ export const COLORS = {
   textTertiary: '#56534F',
 } as const;
 
-export type ProviderId = 'claude-code' | 'gemini-cli' | 'antigravity' | 'anthropic-api' | 'gemini-api' | 'sim';
+/** Null runs only on subscription CLIs signed in with the user's own plan. There are no API providers. */
+export type ProviderId = 'claude-code' | 'gemini-cli' | 'antigravity' | 'sim';
 
 export const PROVIDER_IDS: readonly ProviderId[] = [
   'claude-code',
   'gemini-cli',
   'antigravity',
-  'anthropic-api',
-  'gemini-api',
   'sim',
 ];
 
-export const PROVIDER_META: Record<ProviderId, { label: string; short: string; accent: string; billing: 'subscription' | 'api' | 'none' }> = {
-  'claude-code': { label: 'Claude Code', short: 'CLAUDE', accent: COLORS.claude, billing: 'subscription' },
-  'gemini-cli': { label: 'Gemini CLI', short: 'GEMINI', accent: COLORS.gemini, billing: 'subscription' },
-  antigravity: { label: 'Antigravity', short: 'AGY', accent: COLORS.antigravity, billing: 'none' },
-  'anthropic-api': { label: 'Anthropic API', short: 'API·A', accent: COLORS.api, billing: 'api' },
-  'gemini-api': { label: 'Gemini API', short: 'API·G', accent: COLORS.api, billing: 'api' },
-  sim: { label: 'Simulator', short: 'SIM', accent: COLORS.sim, billing: 'none' },
+export interface PlanWindow {
+  /** Hours from the first message of a window until it resets. */
+  hours: number;
+  /** How the plan describes it, for labels. */
+  label: string;
+}
+
+export const PROVIDER_META: Record<ProviderId, { label: string; short: string; accent: string; plan: PlanWindow | null }> = {
+  // Claude Pro/Max: usage resets 5 hours after the first message of a session.
+  'claude-code': { label: 'Claude Code', short: 'CLAUDE', accent: COLORS.claude, plan: { hours: 5, label: '5-hour window' } },
+  // Gemini CLI signed in with Google: quotas are per day.
+  'gemini-cli': { label: 'Gemini CLI', short: 'GEMINI', accent: COLORS.gemini, plan: { hours: 24, label: 'Daily quota' } },
+  // Antigravity on Google AI Pro: limits refresh every 5 hours.
+  antigravity: { label: 'Antigravity', short: 'AGY', accent: COLORS.antigravity, plan: { hours: 5, label: '5-hour window' } },
+  sim: { label: 'Simulator', short: 'SIM', accent: COLORS.sim, plan: null },
 };
+
+/** Providers that draw on a plan window. */
+export const PLAN_PROVIDERS: readonly ProviderId[] = ['claude-code', 'gemini-cli', 'antigravity'];
 
 export interface StateStyle {
   label: string;

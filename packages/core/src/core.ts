@@ -4,7 +4,9 @@ import { basename, join, resolve } from 'node:path';
 import {
   COMMANDS,
   NullError,
+  PLAN_PROVIDERS,
   PROVIDER_IDS,
+  PROVIDER_META,
   type CommandPayload,
   type CommandResult,
   type CommandType,
@@ -59,7 +61,7 @@ const DEFAULT_SETTINGS: Settings = {
   maxLiveRuns: 6,
   perProvider: 3,
   approvalTimeoutSec: 600,
-  quotaWindowHours: { 'claude-code': 5, 'gemini-cli': 24 },
+  quotaWindowHours: { 'claude-code': 5, 'gemini-cli': 24, antigravity: 5 },
   quotaLimits: {},
   simSpeed: 1,
 };
@@ -396,20 +398,56 @@ export class NullCore {
     });
   }
 
-  /** Rolling usage windows, always labelled estimated unless a CLI reports quota (master prompt §17.5). */
+  /**
+   * Plan windows (master prompt §17.5), modelled the way the plans count:
+   * Claude and Antigravity open a window at the first message and reset it a fixed number of hours later;
+   * Gemini CLI quotas are daily and reset at midnight Pacific. Token counts are Null's own tally, so they
+   * are always marked estimated; the CLIs report the real limit only when it is hit.
+   */
   private quota(): void {
-    for (const p of ['claude-code', 'gemini-cli'] as ProviderId[]) {
-      const hours = this.settings.quotaWindowHours[p] ?? 5;
-      const start = new Date(Date.now() - hours * 3600_000);
-      const row = this.db
-        .prepare('select coalesce(sum(input + output + cache_read + cache_write), 0) as t from usage_buckets where provider = ? and minute >= ?')
-        .get(p, start.toISOString().slice(0, 16)) as { t: number };
+    const now = Date.now();
+    for (const p of PLAN_PROVIDERS) {
+      const plan = PROVIDER_META[p].plan;
+      if (!plan) continue;
+      const hours = this.settings.quotaWindowHours[p] ?? plan.hours;
+      let start: number | null = null;
+      let end: number | null = null;
+      if (p === 'gemini-cli' && hours === 24) {
+        start = pacificMidnight(now);
+        end = start + 24 * 3600_000;
+      } else {
+        const rows = this.db
+          .prepare('select minute from usage_buckets where provider = ? and minute >= ? group by minute order by minute')
+          .all(p, new Date(now - 24 * 3600_000).toISOString().slice(0, 16)) as { minute: string }[];
+        for (const r of rows) {
+          const t = Date.parse(`${r.minute}:00Z`);
+          if (start === null || t >= start + hours * 3600_000) start = t;
+        }
+        if (start !== null && now < start + hours * 3600_000) end = start + hours * 3600_000;
+        else start = null;
+        // The CLI's own reset time wins over the estimate.
+        const reported = this.runs.planResets.get(p);
+        const at = reported ? Date.parse(reported.resetsAt) : 0;
+        if (at > now) {
+          end = at;
+          start = at - hours * 3600_000;
+        }
+      }
+      const used =
+        start === null
+          ? 0
+          : (
+              this.db
+                .prepare('select coalesce(sum(input + output + cache_read + cache_write), 0) as t from usage_buckets where provider = ? and minute >= ?')
+                .get(p, new Date(start).toISOString().slice(0, 16)) as { t: number }
+            ).t;
       const limited = Object.values(this.bus.getState().runs).find((r) => r.provider === p && r.rateLimitedUntil && new Date(r.rateLimitedUntil) > new Date());
       this.bus.emit('quota.window', {
         provider: p,
-        windowStart: start.toISOString(),
-        windowEnd: new Date().toISOString(),
-        tokensUsed: row.t,
+        // No window open yet: both ends are "now", and the next run starts one.
+        windowStart: new Date(start ?? now).toISOString(),
+        windowEnd: new Date(end ?? now).toISOString(),
+        tokensUsed: used,
         limit: this.settings.quotaLimits[p] ?? null,
         estimated: true,
         rateLimitedUntil: limited?.rateLimitedUntil ?? null,
@@ -435,3 +473,11 @@ export const defaultDataDir = (): string =>
     : platform() === 'win32'
       ? join(process.env.APPDATA ?? homedir(), 'Null')
       : join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'), 'null'));
+
+/** Start of the current day in America/Los_Angeles, where Gemini quotas reset. */
+function pacificMidnight(now: number): number {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(now));
+  const get = (t: string) => Number(parts.find((x) => x.type === t)?.value ?? 0) % 24;
+  const sinceMidnight = (get('hour') * 3600 + get('minute') * 60 + get('second')) * 1000;
+  return now - sinceMidnight - (now % 1000);
+}

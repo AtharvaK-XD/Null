@@ -114,3 +114,26 @@ describe('LineSplitter', () => {
     expect(out).toEqual(['{"a":1}', '{"b":2}', 'tail']);
   });
 });
+
+describe('plans only', () => {
+  it('reads the 5-hour window reset from rate_limit_event', () => {
+    const out: AdapterEvent[] = [];
+    const p = new ClaudeStreamParser((e) => out.push(e));
+    p.line(JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', resetsAt: 1766000000, rateLimitType: 'five_hour' } }));
+    expect(out[0]).toEqual({ kind: 'plan_window', resetsAt: new Date(1766000000 * 1000).toISOString(), status: 'allowed', windowType: 'five_hour' });
+  });
+
+  it('turns a rejected window into a rate limit', () => {
+    const out: AdapterEvent[] = [];
+    const p = new ClaudeStreamParser((e) => out.push(e));
+    p.line(JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: 1766000000 } }));
+    expect(out.map((e) => e.kind)).toEqual(['plan_window', 'rate_limit']);
+  });
+
+  it('reports where Claude Code gets its credentials', () => {
+    const out: AdapterEvent[] = [];
+    const p = new ClaudeStreamParser((e) => out.push(e));
+    p.line(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's', model: 'sonnet', tools: [], apiKeySource: 'ANTHROPIC_API_KEY' }));
+    expect(out[0]).toMatchObject({ kind: 'init', apiKeySource: 'ANTHROPIC_API_KEY' });
+  });
+});
