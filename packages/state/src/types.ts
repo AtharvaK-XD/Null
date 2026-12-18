@@ -126,6 +126,8 @@ export interface QuotaView {
   limit: number | null;
   estimated: boolean;
   rateLimitedUntil: string | null;
+  remainingPct?: number | null;
+  weekly?: { remainingPct: number; resetsAt: string } | null;
 }
 
 export interface LedgerTotals {

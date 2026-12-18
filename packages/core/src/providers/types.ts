@@ -15,6 +15,8 @@ export interface ProviderCapabilities {
   resume: boolean;
   nativeSubagents: boolean;
   mcp: boolean;
+  /** Claude Code: --strict-mcp-config (ignore the user's own MCP servers). */
+  strictMcpConfig?: boolean;
   permissionPromptTool: boolean;
   hooks: boolean;
   reportsUsage: boolean;

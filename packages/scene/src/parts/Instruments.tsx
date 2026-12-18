@@ -308,7 +308,7 @@ function sanitize(s: string): string {
 /* Quota meters: analogue gauges, one per provider                     */
 /* ------------------------------------------------------------------ */
 
-const METER_PROVIDERS: ProviderId[] = ['claude-code', 'gemini-cli', 'antigravity', 'sim'];
+const METER_PROVIDERS: ProviderId[] = ['claude-code', 'antigravity', 'sim'];
 
 export function QuotaMeters() {
   return (

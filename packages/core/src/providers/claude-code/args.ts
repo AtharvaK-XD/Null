@@ -30,6 +30,8 @@ export function buildClaudeArgs(i: ClaudeArgsInput): string[] {
   a.push('--model', i.model);
   if (i.systemAppend && i.caps.appendSystemPrompt) a.push('--append-system-prompt', i.systemAppend);
   if (i.mcpConfigPath && i.caps.mcp) a.push('--mcp-config', i.mcpConfigPath);
+  // Load only Null's tool server: the user's own MCP servers add start-up time, tokens and an injection surface.
+  if (i.mcpConfigPath && i.caps.mcp && i.caps.strictMcpConfig) a.push('--strict-mcp-config');
   if (i.mcpConfigPath && i.caps.permissionPromptTool && !i.agent.permissions.unsafe)
     a.push('--permission-prompt-tool', 'mcp__null__approve');
   const allow = expandTools(i.agent.tools.allow);

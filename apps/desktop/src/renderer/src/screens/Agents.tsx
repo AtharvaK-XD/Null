@@ -3,7 +3,7 @@ import { NULL_TOOLS, PROVIDER_META, slugify, type AgentDefinition, type AgentDra
 import { bridge } from '../bridge';
 import { Button, Empty, Field, Input, Legend, Panel, ProviderTag, Select, Textarea, cx, human, run, useNullShallow } from '../ui';
 
-const PROVIDERS: ProviderId[] = ['claude-code', 'gemini-cli', 'antigravity', 'sim'];
+const PROVIDERS: ProviderId[] = ['claude-code', 'antigravity', 'sim'];
 const TOOL_GROUPS = ['@read', '@write', '@shell', '@web'];
 const PERM: Record<string, string> = { ask: 'Asks first', auto_edit: 'Auto-edit', read_only: 'Read-only', plan: 'Plan only' };
 

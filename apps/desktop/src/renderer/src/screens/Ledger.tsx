@@ -29,8 +29,8 @@ export function Ledger() {
             <PlanCard key={p} provider={p} />
           ))}
           <p className="text-[11.5px] leading-relaxed text-ink-3">
-            Claude and Antigravity open a window with your first message and reset it 5 hours later. Gemini CLI quotas reset daily at midnight Pacific. Token counts are Null's own tally; the
-            CLIs only say where the limit is once you reach it.
+            Both plans run in 5-hour windows. Antigravity reports how much is left (and its weekly limit) through <span className="num text-ink-2">agy usage</span>. Claude only says where the
+            limit is once you reach it, so its token count is Null's own tally.
           </p>
         </div>
 
@@ -116,14 +116,30 @@ function PlanCard({ provider }: { provider: ProviderId }) {
       {installed && (
         <>
           <div className="mt-2.5">
-            <Bar value={w.kind === 'fresh' ? 0 : w.kind === 'limited' ? 1 : q?.limit ? q.tokensUsed / q.limit : 1 - w.msLeft / span} color={w.kind === 'limited' ? COLORS.sodium : meta.accent} />
+            <Bar
+              value={q?.remainingPct != null ? 1 - q.remainingPct / 100 : w.kind === 'fresh' ? 0 : w.kind === 'limited' ? 1 : q?.limit ? q.tokensUsed / q.limit : 1 - w.msLeft / span}
+              color={w.kind === 'limited' ? COLORS.sodium : meta.accent}
+            />
           </div>
-          <div className="mt-1.5 flex justify-between text-[11px] text-ink-3">
-            <span>
-              <span className="num text-ink-2">{fmtTokens(q?.tokensUsed ?? 0)}</span> tokens this window{q?.limit ? <> of <span className="num">{fmtTokens(q.limit)}</span></> : ''}
-            </span>
-            <span>{w.kind === 'fresh' ? 'Starts with your next run' : q?.limit ? 'Of your set limit' : 'Bar shows time elapsed'}</span>
-          </div>
+          {q?.remainingPct != null ? (
+            <div className="mt-1.5 flex justify-between text-[11px] text-ink-3">
+              <span>
+                <span className="num text-ink-2">{q.remainingPct}%</span> of the 5-hour limit left
+              </span>
+              {q.weekly && (
+                <span>
+                  Weekly <span className="num text-ink-2">{q.weekly.remainingPct}%</span> left, resets {new Date(q.weekly.resetsAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="mt-1.5 flex justify-between text-[11px] text-ink-3">
+              <span>
+                <span className="num text-ink-2">{fmtTokens(q?.tokensUsed ?? 0)}</span> tokens this window{q?.limit ? <> of <span className="num">{fmtTokens(q.limit)}</span></> : ''}
+              </span>
+              <span>{w.kind === 'fresh' ? 'Starts with your next run' : q?.limit ? 'Of your set limit' : 'Bar shows time elapsed'}</span>
+            </div>
+          )}
         </>
       )}
     </div>

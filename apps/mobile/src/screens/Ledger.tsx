@@ -49,9 +49,16 @@ export function Ledger() {
               </View>
               {installed && (
                 <>
-                  <Bar value={w.kind === 'fresh' ? 0 : w.kind === 'limited' ? 1 : q?.limit ? q.tokensUsed / q.limit : 1 - w.msLeft / span} color={w.kind === 'limited' ? T.sodium : meta.accent} />
+                  <Bar
+                    value={q?.remainingPct != null ? 1 - q.remainingPct / 100 : w.kind === 'fresh' ? 0 : w.kind === 'limited' ? 1 : q?.limit ? q.tokensUsed / q.limit : 1 - w.msLeft / span}
+                    color={w.kind === 'limited' ? T.sodium : meta.accent}
+                  />
                   <Mono style={{ fontSize: 12 }}>
-                    {w.kind === 'fresh' ? 'No window open. Your next run starts one.' : `${fmtTokens(q?.tokensUsed ?? 0)} tokens used in this window${q?.limit ? ` of ${fmtTokens(q.limit)}` : ''}.`}
+                    {q?.remainingPct != null
+                      ? `${q.remainingPct}% of the 5-hour limit left.${q.weekly ? ` Weekly: ${q.weekly.remainingPct}% left.` : ''}`
+                      : w.kind === 'fresh'
+                        ? 'No window open. Your next run starts one.'
+                        : `${fmtTokens(q?.tokensUsed ?? 0)} tokens used in this window${q?.limit ? ` of ${fmtTokens(q.limit)}` : ''}.`}
                   </Mono>
                 </>
               )}

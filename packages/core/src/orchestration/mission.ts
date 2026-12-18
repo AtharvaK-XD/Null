@@ -333,7 +333,7 @@ export class Missions {
 /** Opposite-provider reviewer: Gemini reviews Claude, Claude reviews Gemini (configurable later). */
 function pickReviewer(author: AgentDefinition, agents: AgentRegistry): AgentDefinition | null {
   if (author.provider === 'sim') return agents.bySlug('reviewer') ?? agents.bySlug('critic');
-  return author.provider === 'gemini-cli' ? (agents.bySlug('critic') ?? agents.bySlug('reviewer')) : (agents.bySlug('reviewer') ?? agents.bySlug('critic'));
+  return author.provider === 'antigravity' || author.provider === 'gemini-cli' ? (agents.bySlug('critic') ?? agents.bySlug('reviewer')) : (agents.bySlug('reviewer') ?? agents.bySlug('critic'));
 }
 
 async function repoSummary(path: string, git: boolean): Promise<string> {

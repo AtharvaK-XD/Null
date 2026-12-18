@@ -26,8 +26,7 @@ import { Missions } from './orchestration/mission';
 import { IpcServer } from './mcp/ipc-server';
 import { executeTool } from './mcp/tools';
 import { ClaudeCodeAdapter } from './providers/claude-code/adapter';
-import { GeminiCliAdapter } from './providers/gemini-cli/adapter';
-import { AntigravityAdapter } from './providers/antigravity/adapter';
+import { AntigravityAdapter, readAgyUsage, type AgyUsage } from './providers/antigravity/adapter';
 import { SimAdapter } from './providers/sim/adapter';
 import type { McpInjection, ProviderAdapter, ProviderCapabilities } from './providers/types';
 import { runScenario } from './sim/scenarios';
@@ -61,7 +60,7 @@ const DEFAULT_SETTINGS: Settings = {
   maxLiveRuns: 6,
   perProvider: 3,
   approvalTimeoutSec: 600,
-  quotaWindowHours: { 'claude-code': 5, 'gemini-cli': 24, antigravity: 5 },
+  quotaWindowHours: { 'claude-code': 5, antigravity: 5 },
   quotaLimits: {},
   simSpeed: 1,
 };
@@ -108,7 +107,6 @@ export class NullCore {
     this.approvals = new Approvals(this.db, this.bus, () => this.settings.approvalTimeoutSec);
     this.models = new ModelRegistry(this.db);
     this.adapters.set('claude-code', new ClaudeCodeAdapter());
-    this.adapters.set('gemini-cli', new GeminiCliAdapter());
     this.adapters.set('antigravity', new AntigravityAdapter());
     this.adapters.set('sim', new SimAdapter(() => this.settings.simSpeed));
     const sockDir = platform() === 'win32' ? cfg.dataDir : join(tmpdir(), `null-${process.getuid?.() ?? 'u'}`);
@@ -400,21 +398,42 @@ export class NullCore {
 
   /**
    * Plan windows (master prompt §17.5), modelled the way the plans count:
-   * Claude and Antigravity open a window at the first message and reset it a fixed number of hours later;
-   * Gemini CLI quotas are daily and reset at midnight Pacific. Token counts are Null's own tally, so they
-   * are always marked estimated; the CLIs report the real limit only when it is hit.
+   * Claude opens a window at the first message and resets it 5 hours later; Null estimates it from its own
+   * usage and takes the reset time Claude Code reports. Antigravity reports its real 5-hour and weekly
+   * limits through `agy usage`, which wins over any estimate.
    */
+  /** Last `agy usage` reading: Antigravity's own 5-hour and weekly limits. */
+  private agy: { at: number; data: AgyUsage | null; busy: boolean } = { at: 0, data: null, busy: false };
+
+  private refreshAgyUsage(): void {
+    const bin = this.caps.get('antigravity')?.binary;
+    if (!bin || this.agy.busy || Date.now() - this.agy.at < 120_000) return;
+    this.agy.busy = true;
+    void readAgyUsage(bin)
+      .then((data) => {
+        this.agy = { at: Date.now(), data, busy: false };
+        this.quota();
+      })
+      .catch(() => {
+        this.agy = { at: Date.now(), data: null, busy: false };
+      });
+  }
+
   private quota(): void {
     const now = Date.now();
+    this.refreshAgyUsage();
     for (const p of PLAN_PROVIDERS) {
       const plan = PROVIDER_META[p].plan;
       if (!plan) continue;
       const hours = this.settings.quotaWindowHours[p] ?? plan.hours;
       let start: number | null = null;
       let end: number | null = null;
-      if (p === 'gemini-cli' && hours === 24) {
-        start = pacificMidnight(now);
-        end = start + 24 * 3600_000;
+      const reportedByCli = p === 'antigravity' ? this.agy.data : null;
+      if (reportedByCli?.fiveHour) {
+        // agy reports the real window: when it resets and how much is left.
+        end = Date.parse(reportedByCli.fiveHour.resetsAt);
+        start = end - hours * 3600_000;
+        if (end <= now) start = end = null;
       } else {
         const rows = this.db
           .prepare('select minute from usage_buckets where provider = ? and minute >= ? group by minute order by minute')
@@ -449,8 +468,9 @@ export class NullCore {
         windowEnd: new Date(end ?? now).toISOString(),
         tokensUsed: used,
         limit: this.settings.quotaLimits[p] ?? null,
-        estimated: true,
+        estimated: !reportedByCli,
         rateLimitedUntil: limited?.rateLimitedUntil ?? null,
+        ...(reportedByCli ? { remainingPct: reportedByCli.fiveHour?.remainingPct ?? null, weekly: reportedByCli.weekly } : {}),
       });
     }
   }
@@ -473,11 +493,3 @@ export const defaultDataDir = (): string =>
     : platform() === 'win32'
       ? join(process.env.APPDATA ?? homedir(), 'Null')
       : join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'), 'null'));
-
-/** Start of the current day in America/Los_Angeles, where Gemini quotas reset. */
-function pacificMidnight(now: number): number {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(now));
-  const get = (t: string) => Number(parts.find((x) => x.type === t)?.value ?? 0) % 24;
-  const sinceMidnight = (get('hour') * 3600 + get('minute') * 60 + get('second')) * 1000;
-  return now - sinceMidnight - (now % 1000);
-}

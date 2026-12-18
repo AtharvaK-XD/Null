@@ -49,6 +49,8 @@ export interface RunOutcome {
   error: NullErrorInfo | null;
 }
 
+const STALL_MS = 90_000;
+
 interface LiveRun {
   id: string;
   args: StartRunArgs;
@@ -75,6 +77,10 @@ interface LiveRun {
   nativeChildren: Map<string, string>; // toolUseId -> virtual runId
   startedAt: number;
   timeout: NodeJS.Timeout | null;
+  /** Watchdog for a CLI that started but has gone silent. */
+  watchdog?: NodeJS.Timeout;
+  lastOutputAt?: number;
+  stallWarned?: boolean;
   budgetWarned: boolean;
   error: NullErrorInfo | null;
   resolveDone: (o: RunOutcome) => void;
@@ -302,6 +308,8 @@ export class RunManager {
         run.error = new NullError('TIMEOUT', `Timed out after ${Math.round(run.agent.limits.timeoutSec / 60)} min.`).toInfo();
         void handle.kill('timeout');
       }, run.agent.limits.timeoutSec * 1000);
+      run.lastOutputAt = Date.now();
+      run.watchdog = setInterval(() => this.checkStall(run), 15_000);
       const res = await handle.done;
       await this.finish(run, res.ok, res.text, res.exitCode, res.subtype);
     } catch (e) {
@@ -319,6 +327,8 @@ export class RunManager {
     }
     const ctx = this.ctx(run);
     const bus = this.d.bus;
+    run.lastOutputAt = Date.now();
+    run.stallWarned = false;
     switch (e.kind) {
       case 'init': {
         this.d.db.prepare('update runs set session_id = ?, model_reported = ? where id = ?').run(e.sessionId, e.model, run.id);
@@ -439,6 +449,27 @@ export class RunManager {
         if (!e.ok && e.subtype === 'error_max_turns') run.error = new NullError('MAX_TURNS', `Stopped after ${run.agent.limits.maxTurns} turns (limit).`, { suggestedActions: ['Continue'] }).toInfo();
         return;
     }
+  }
+
+  /**
+   * A CLI that goes quiet for 90 s while no tool or approval is pending is usually stuck on its
+   * login or a rate limit. Say so instead of showing "Thinking" forever.
+   */
+  private checkStall(run: LiveRun): void {
+    if (run.stallWarned || ['completed', 'failed', 'cancelled', 'awaiting_approval', 'rate_limited'].includes(run.state)) return;
+    if (run.activeTools.size || run.activeChildren) return;
+    const idle = Date.now() - (run.lastOutputAt ?? run.startedAt);
+    if (idle < STALL_MS) return;
+    run.stallWarned = true;
+    const hint =
+      run.provider === 'claude-code'
+        ? 'Claude Code may be waiting on its login or a usage limit. In a terminal, run `claude -p "hi"`: it should answer on your Claude plan.'
+        : run.provider === 'antigravity'
+          ? 'Antigravity may be waiting on its login or a usage limit. In a terminal, run `agy usage`, then `agy -p "hi"`.'
+          : 'The CLI may be waiting on its login or a usage limit.';
+    const message = `No output for ${Math.round(idle / 1000)} s. ${hint} Stop the run if it stays silent.`;
+    this.d.bus.emit('run.progress', { message }, this.ctx(run));
+    this.d.bus.emit('run.stderr', { line: `[null] ${message}` }, this.ctx(run));
   }
 
   private throughputTimers = new Map<string, NodeJS.Timeout>();
@@ -655,6 +686,7 @@ export class RunManager {
   private async finish(run: LiveRun, processOk: boolean, text: string | null, exitCode: number | null, subtype: string): Promise<void> {
     if (['completed', 'failed', 'cancelled'].includes(run.state)) return;
     if (run.timeout) clearTimeout(run.timeout);
+    if (run.watchdog) clearInterval(run.watchdog);
     this.d.revokeMcp(run.id);
     this.bridges.delete(run.id);
     this.d.approvals.cancelRun(run.id);
@@ -679,7 +711,7 @@ export class RunManager {
       status = 'failed';
       let err = run.error;
       if (!err && run.authFailed)
-        err = new NullError('CLI_AUTH_REQUIRED', `Log in to ${run.provider === 'gemini-cli' ? 'Gemini CLI: run `gemini`' : 'Claude Code: run `claude`'} in a terminal, then retry.`, { suggestedActions: ['Re-probe'] }).toInfo();
+        err = new NullError('CLI_AUTH_REQUIRED', `Log in to ${run.provider === 'antigravity' ? 'Antigravity: run `agy login`' : 'Claude Code: run `claude` and use /login'} in a terminal, then retry.`, { suggestedActions: ['Re-probe'] }).toInfo();
       if (!err && run.rateLimitedUntil) err = new NullError('RATE_LIMITED', `Usage limit reached. Resets ${run.rateLimitedUntil}.`).toInfo();
       if (!err) {
         const tail = this.d.bus.getState().runs[run.id]?.timeline.filter((t) => t.kind === 'raw').slice(-3).map((t) => (t.kind === 'raw' ? t.line : '')).join('\n');

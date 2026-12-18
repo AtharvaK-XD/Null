@@ -190,6 +190,9 @@ export const EVENT_PAYLOADS = {
     limit: z.number().nullable(),
     estimated: z.boolean(),
     rateLimitedUntil: z.string().nullable(),
+    /** Reported by the CLI itself (Antigravity: `agy usage`); absent when Null only estimates. */
+    remainingPct: z.number().nullable().optional(),
+    weekly: z.object({ remainingPct: z.number(), resetsAt: z.string() }).nullable().optional(),
   }),
 } as const;
 

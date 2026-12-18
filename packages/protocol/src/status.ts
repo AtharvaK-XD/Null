@@ -67,14 +67,15 @@ export const PROVIDER_META: Record<ProviderId, { label: string; short: string; a
   // Claude Pro/Max: usage resets 5 hours after the first message of a session.
   'claude-code': { label: 'Claude Code', short: 'CLAUDE', accent: COLORS.claude, plan: { hours: 5, label: '5-hour window' } },
   // Gemini CLI signed in with Google: quotas are per day.
-  'gemini-cli': { label: 'Gemini CLI', short: 'GEMINI', accent: COLORS.gemini, plan: { hours: 24, label: 'Daily quota' } },
+  // Retired by Google for individual accounts; its agents move to Antigravity.
+  'gemini-cli': { label: 'Gemini CLI (retired)', short: 'GEMINI', accent: COLORS.gemini, plan: null },
   // Antigravity on Google AI Pro: limits refresh every 5 hours.
   antigravity: { label: 'Antigravity', short: 'AGY', accent: COLORS.antigravity, plan: { hours: 5, label: '5-hour window' } },
   sim: { label: 'Simulator', short: 'SIM', accent: COLORS.sim, plan: null },
 };
 
 /** Providers that draw on a plan window. */
-export const PLAN_PROVIDERS: readonly ProviderId[] = ['claude-code', 'gemini-cli', 'antigravity'];
+export const PLAN_PROVIDERS: readonly ProviderId[] = ['claude-code', 'antigravity'];
 
 export interface StateStyle {
   label: string;

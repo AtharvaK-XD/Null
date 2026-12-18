@@ -70,10 +70,20 @@ export class AgentRegistry {
   }
 }
 
-/** Older builds had API providers. Null runs on plans only now, so those agents move to the matching CLI. */
-const MIGRATE: Record<string, string> = { 'anthropic-api': 'claude-code', 'gemini-api': 'gemini-cli' };
+/**
+ * Older builds had API providers, and Google retired Gemini CLI for individual accounts.
+ * Null runs on plans only, so those agents move to the CLI that replaced them.
+ */
+const MIGRATE: Record<string, string> = { 'anthropic-api': 'claude-code', 'gemini-api': 'antigravity', 'gemini-cli': 'antigravity' };
+export function migrateGeminiModel(model: string): string {
+  if (!/^gemini-[0-3]/i.test(model)) return model;
+  return /flash|lite/i.test(model) ? 'gemini-4-hydrogen-low' : 'gemini-4-hydrogen-high';
+}
 function parseStored(json: string) {
-  const raw = JSON.parse(json) as { provider?: string };
-  if (raw.provider && MIGRATE[raw.provider]) raw.provider = MIGRATE[raw.provider];
+  const raw = JSON.parse(json) as { provider?: string; model?: string };
+  if (raw.provider && MIGRATE[raw.provider]) {
+    raw.provider = MIGRATE[raw.provider];
+    if (raw.provider === 'antigravity' && raw.model) raw.model = migrateGeminiModel(raw.model);
+  }
   return AgentDefinitionSchema.parse(raw);
 }

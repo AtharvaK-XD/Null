@@ -30,6 +30,7 @@ export class ClaudeCodeAdapter implements ProviderAdapter {
       resume: hasFlag(h, '--resume'),
       nativeSubagents: hasFlag(h, '--agents'),
       mcp: hasFlag(h, '--mcp-config'),
+      strictMcpConfig: hasFlag(h, '--strict-mcp-config'),
       permissionPromptTool: hasFlag(h, '--permission-prompt-tool'),
       hooks: hasFlag(h, '--settings'),
       reportsUsage: true,
