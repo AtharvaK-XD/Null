@@ -286,8 +286,10 @@ export class RelayBridge {
 
   async configure(cfg: RelayConfig): Promise<void> {
     if (cfg.kind === 'supabase' && cfg.enabled && !cfg.anonKey && this.cfg.anonKey) cfg = { ...cfg, anonKey: this.cfg.anonKey };
+    // A deployed relay is shown as https://…workers.dev; the socket is the same address over wss.
+    if (cfg.kind === 'null-relay') cfg = { ...cfg, url: cfg.url.trim().replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://').replace(/\/+$/, '') };
     if (cfg.enabled) {
-      if (cfg.kind === 'null-relay' && !/^wss?:\/\/[^\s]+$/.test(cfg.url)) throw new NullError('INVALID_COMMAND', 'Relay URL must start with ws:// or wss://');
+      if (cfg.kind === 'null-relay' && !/^wss?:\/\/[^\s]+$/.test(cfg.url)) throw new NullError('INVALID_COMMAND', 'Relay URL must start with https:// or wss://');
       if (cfg.kind === 'built-in') {
         if (!/^wss?:\/\/[^\s/]+(:\d+)?\/?$/.test(cfg.url)) throw new NullError('INVALID_COMMAND', 'Pick the address your phone should use, like ws://192.168.1.5:7800.');
         if (cfg.port !== undefined && cfg.port !== 0 && (cfg.port < 1024 || cfg.port > 65535)) throw new NullError('INVALID_COMMAND', 'Port must be between 1024 and 65535.');

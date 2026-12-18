@@ -1,0 +1,15 @@
+# Null cloud relay: a free Cloudflare Worker that forwards end-to-end encrypted
+# frames between your desktop and your phone. Deploy with `pnpm relay:deploy`.
+name = "null-relay"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+# SQLite-backed Durable Objects are on the Workers free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]

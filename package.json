@@ -14,7 +14,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "format": "prettier --write .",
-    "dev:web": "node scripts/dev-web.mjs --scenario full-house"
+    "dev:web": "node scripts/dev-web.mjs --scenario full-house",
+    "relay:deploy": "pnpm --filter @null/relay-cloud run deploy"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

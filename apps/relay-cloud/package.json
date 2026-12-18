@@ -1,0 +1,14 @@
+{
+  "name": "@null/relay-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "dev": "npx -y wrangler@4 dev",
+    "deploy": "npx -y wrangler@4 deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251201.0"
+  }
+}

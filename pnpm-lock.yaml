@@ -185,6 +185,12 @@ importers:
         specifier: ^19.3.4
         version: 19.3.4
 
+  apps/relay-cloud:
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: ^4.20251201.0
+        version: 4.20260702.1
+
   packages/core:
     dependencies:
       '@modelcontextprotocol/sdk':
@@ -691,6 +697,9 @@ packages:
   '@babel/types@7.29.20':
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
+
+  '@cloudflare/workers-types@4.20260702.1':
+    resolution: {integrity: sha512-mOhf5TUEB1m2vPrxtqoIGfz0fUC9xyxRDx5gWHy5s+OCo6dcV+g7wI1R7gYCMFohhqF/2y2xeKVwMwCJjfn/WA==}
 
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
@@ -5350,6 +5359,8 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
+
+  '@cloudflare/workers-types@4.20260702.1': {}
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 

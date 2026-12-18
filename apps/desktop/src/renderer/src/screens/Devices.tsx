@@ -19,8 +19,10 @@ interface RelayInfo {
 
 const ADDRESS_LABEL: Record<LocalAddress['kind'], string> = { tailscale: 'Tailscale, works anywhere', lan: 'same Wi-Fi or LAN', virtual: 'virtual adapter, this PC only' };
 
-/** The kind to show first: what is saved, or the built-in relay for a fresh install. */
-const initialKind = (r: RelayInfo | null): RelayKind => (r && (r.config.enabled || r.config.url) ? r.config.kind : 'built-in');
+/** The kind to show first: what is saved, or the cloud relay for a fresh install. */
+const initialKind = (r: RelayInfo | null): RelayKind => (r && (r.config.enabled || r.config.url) ? r.config.kind : 'null-relay');
+/** How a saved relay address is shown: the https form the deploy step prints. */
+const displayUrl = (u: string): string => u.replace(/^wss:\/\//, 'https://');
 const hostOf = (url: string): string => /^wss?:\/\/([^:/]+)/.exec(url)?.[1] ?? '';
 
 const CAPS = [
@@ -38,7 +40,7 @@ export function Devices() {
   const devices = useNullShallow((s) => s.devices);
   const [info, setInfo] = useState<RelayInfo | null>((bridge.snapshot as unknown as { relay?: RelayInfo })?.relay ?? null);
   const [kind, setKind] = useState<RelayKind>(initialKind(info));
-  const [url, setUrl] = useState(info?.config.kind === 'built-in' ? '' : (info?.config.url ?? ''));
+  const [url, setUrl] = useState(info?.config.kind === 'null-relay' ? displayUrl(info.config.url) : info?.config.kind === 'supabase' ? info.config.url : '');
   const [address, setAddress] = useState(info?.config.kind === 'built-in' ? hostOf(info.config.url) : '');
   const [port, setPort] = useState(String(info?.config.port ?? 7800));
   const [anonKey, setAnonKey] = useState('');
@@ -66,7 +68,7 @@ export function Devices() {
         setAddress(hostOf(r.config.url) || r.addresses[0]?.address || '');
         setPort(String(r.config.port ?? 7800));
       } else {
-        setUrl(r.config.url);
+        setUrl(r.config.kind === 'null-relay' ? displayUrl(r.config.url) : r.config.url);
         setAddress(r.addresses[0]?.address ?? '');
       }
     });
@@ -137,14 +139,13 @@ export function Devices() {
         <section className="space-y-2.5">
           <Legend>Relay</Legend>
           <p className="text-[11.5px] leading-relaxed text-ink-3">
-            Your phone reaches this desktop through a relay. Everything is end-to-end encrypted; the relay only forwards ciphertext. <span className="text-ink-2">This PC</span> runs the relay inside
-            Null: pick the address your phone can reach. Or point at your own <span className="num text-ink-2">null-relay</span> (behind wss://), or a Supabase project with the Null migration
-            applied.
+            Your phone reaches this desktop through a relay. Everything is end-to-end encrypted; the relay only forwards ciphertext. <span className="text-ink-2">Cloud</span> works on any
+            network with no Tailscale or firewall setup. <span className="text-ink-2">This PC</span> needs the phone on the same Wi-Fi or on Tailscale.
           </p>
           <div className="grid grid-cols-[130px_1fr] gap-2">
             <Select value={kind} onChange={(e) => setKind(e.target.value as RelayKind)}>
+              <option value="null-relay">Cloud</option>
               <option value="built-in">This PC</option>
-              <option value="null-relay">null-relay</option>
               <option value="supabase">Supabase</option>
             </Select>
             {kind === 'built-in' ? (
@@ -161,7 +162,7 @@ export function Devices() {
                 <Input className="num" value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, '').slice(0, 5))} placeholder="7800" aria-label="Port" />
               </div>
             ) : (
-              <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={kind === 'supabase' ? 'https://<project>.supabase.co' : 'wss://relay.example.com'} />
+              <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={kind === 'supabase' ? 'https://<project>.supabase.co' : 'https://null-relay.<you>.workers.dev'} spellCheck={false} />
             )}
           </div>
           {kind === 'built-in' && (
@@ -172,6 +173,12 @@ export function Devices() {
               </p>
               <p>The first time, Windows asks whether Null may accept network connections: allow it on private networks. Stop any null-relay you started in a terminal first, or use another port.</p>
             </div>
+          )}
+          {kind === 'null-relay' && (
+            <p className="text-[11.5px] leading-relaxed text-ink-3">
+              Paste the address of your relay. To get one, deploy it once to your free Cloudflare account: in the Null folder run <span className="num text-ink-2">pnpm relay:deploy</span> and copy the
+              <span className="num text-ink-2"> https://…workers.dev</span> address it prints. Your phone picks it up from the pairing code.
+            </p>
           )}
           {kind === 'supabase' && (
             <Field label="Anon or publishable key" hint="Never paste the service_role key. Null refuses it.">

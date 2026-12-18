@@ -70,7 +70,7 @@ describe('relay bridge', () => {
     const bad = await core.command('relay.configure', { enabled: true, kind: 'supabase', url: 'https://x.supabase.co', anonKey: fakeJwt });
     expect(bad.ok).toBe(false);
     expect(bad.error?.message).toMatch(/service_role/);
-    const badUrl = await core.command('relay.configure', { enabled: true, kind: 'null-relay', url: 'http://nope' });
+    const badUrl = await core.command('relay.configure', { enabled: true, kind: 'null-relay', url: 'ftp://nope' });
     expect(badUrl.ok).toBe(false);
   });
 
